@@ -28,7 +28,7 @@ export default function Tarjeta({ card, cardTx, cardPaid, getCat, onSetup, onAdd
 
   if (!card) {
     return (
-      <div className="view">
+      <div className="view tarjeta-view">
         <header className="pagehead rise"><div><h1>Tarjeta</h1><p>Tus ciclos de corte y pago, lo tuyo y lo ajeno.</p></div></header>
         <div className="panel rise" style={{ '--i': 1 }}>
           <Empty Icon={CreditCard} title="Configura tu tarjeta de crédito" action={<button className="btn btn-brass" onClick={onSetup}>Configurar tarjeta</button>}>
@@ -70,7 +70,7 @@ export default function Tarjeta({ card, cardTx, cardPaid, getCat, onSetup, onAdd
   const usedPct = card.limit > 0 ? Math.min(co.usedTotal / card.limit, 1) : 0
 
   return (
-    <div className="view">
+    <div className="view tarjeta-view">
       <header className="pagehead rise">
         <div><h1>Tarjeta</h1><p>Lo que pagas tú, lo que es de otros y cuándo vence cada ciclo.</p></div>
         <span className="spacer" />
@@ -175,8 +175,8 @@ export default function Tarjeta({ card, cardTx, cardPaid, getCat, onSetup, onAdd
                     <div className="person-body">
                       <div className="person-cycles">
                         <b>Por corte</b>
-                        {cuts.map(c => (
-                          <div key={c.cut}>
+                        {cuts.map((c, i) => (
+                          <div key={c.cut} style={{ '--i': i }}>
                             <span>{dayShort(cycleStart(c.cut, card.cutDay))} – {dayShort(c.cut)}</span>
                             <span className="num">{c.pending > 0 ? `Debe ${fmt(c.pending)}` : 'Al día'}{c.settled > 0 ? ` · Pagó ${fmt(c.settled)}` : ''}</span>
                           </div>

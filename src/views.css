@@ -182,6 +182,63 @@
 
 /* ─── TARJETA DE CRÉDITO ───────────────────────────────────────────────────── */
 @keyframes shine{0%,62%{background-position:-160% 0}100%{background-position:260% 0}}
+@keyframes cycleReveal{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.tarjeta-view .pagehead h1{transition:color .25s var(--ease)}
+.tarjeta-view .pagehead:hover h1{color:var(--brass)}
+.tarjeta-view .grid.g12>.rise{animation-delay:calc(var(--i,0) * 90ms)}
+.tarjeta-view .debt{
+  overflow:hidden;
+  background:
+    radial-gradient(120% 90% at 100% 0%,color-mix(in srgb,var(--brass) 10%,transparent),transparent 65%),
+    var(--ink-1);
+  border-color:color-mix(in srgb,var(--brass) 17%,var(--line));
+  transition:border-color .3s,box-shadow .3s;
+}
+.tarjeta-view .debt:hover{border-color:color-mix(in srgb,var(--brass) 38%,var(--line));box-shadow:0 12px 32px -22px color-mix(in srgb,var(--brass) 35%,transparent),0 1px 0 rgba(255,255,255,.04) inset}
+.tarjeta-view .debt>.display{color:var(--brass)}
+.tarjeta-view .limit .bar b,.tarjeta-view .person-info .bar b{transition:width .8s var(--ease)}
+.tarjeta-view .cyclepanel{
+  overflow:hidden;
+  background:
+    radial-gradient(100% 75% at 100% 0%,color-mix(in srgb,var(--brass) 9%,transparent),transparent 72%),
+    var(--ink-1);
+  transition:border-color .3s,box-shadow .3s;
+}
+.tarjeta-view .cyclepanel:hover{border-color:color-mix(in srgb,var(--brass) 24%,var(--line))}
+.tarjeta-view .cyclehead>div b{transition:color .25s}
+.tarjeta-view .cyclepanel:hover .cyclehead>div b{color:var(--brass)}
+.tarjeta-view .paynow{
+  padding:15px 16px;
+  border:1px solid color-mix(in srgb,var(--brass) 18%,var(--line));
+  border-radius:14px;
+  background:color-mix(in srgb,var(--brass) 5%,var(--ink-2));
+}
+.tarjeta-view .paynow b{transition:color .25s}
+.tarjeta-view .cyclepanel:hover .paynow b{color:#f3c66e}
+.tarjeta-view .cyclepanel .ledger{padding:0 4px}
+.tarjeta-view .ccard{
+  box-shadow:0 34px 60px -26px rgba(0,0,0,.95),inset 0 1px 0 rgba(255,255,255,.14);
+  transition:transform .7s var(--ease),box-shadow .45s var(--ease);
+}
+.tarjeta-view .ccard-stage:hover .ccard{box-shadow:0 42px 72px -28px rgba(0,0,0,.9),0 16px 42px -30px color-mix(in srgb,var(--cc,#e8b04b) 55%,transparent),inset 0 1px 0 rgba(255,255,255,.2)}
+.tarjeta-view .ccard-edit{transition:transform .3s var(--snap),background .25s,color .25s}
+.tarjeta-view .ccard-stage:hover .ccard-edit{transform:translateY(-2px);background:rgba(0,0,0,.42);color:#fff3d4}
+.tarjeta-view .grid.g2>.panel{transition:transform .35s var(--snap),border-color .3s,box-shadow .3s}
+.tarjeta-view .grid.g2>.panel:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--brass) 22%,var(--line));box-shadow:0 18px 36px -24px rgba(0,0,0,.9),0 1px 0 rgba(255,255,255,.04) inset}
+.tarjeta-view .received-summary{transition:transform .3s var(--snap),border-color .3s,background .3s}
+.tarjeta-view .received-summary:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--income) 44%,var(--line));background:color-mix(in srgb,var(--income) 10%,var(--ink-1))}
+.tarjeta-view .person-top{transition:background .25s,transform .25s var(--snap)}
+.tarjeta-view .person-top:active{transform:scale(.995)}
+.tarjeta-view .person-top .avatar{transition:transform .35s var(--snap),box-shadow .3s}
+.tarjeta-view .person-top:hover .avatar,.tarjeta-view .person.open .person-top .avatar{transform:scale(1.06) rotate(-4deg)}
+.tarjeta-view .person.open .person-top{background:color-mix(in srgb,var(--ext) 6%,transparent)}
+.tarjeta-view .person-cycles>div{animation:cycleReveal .4s var(--ease) both;animation-delay:calc(var(--i,0) * 45ms);transition:background .2s,transform .25s var(--snap)}
+.tarjeta-view .person-cycles>div:hover{background:color-mix(in srgb,var(--brass) 8%,var(--ink-2));transform:translateX(3px)}
+.tarjeta-view .chips .chip{transition:transform .25s var(--snap),background .2s,border-color .2s,color .2s}
+.tarjeta-view .chips .chip:hover{transform:translateY(-2px)}
+.tarjeta-view .chips .chip:active{transform:scale(.96)}
+.tarjeta-view .txrow{transition:transform .25s var(--snap),border-color .2s,background .2s}
+.tarjeta-view .txrow:hover{transform:translateX(3px)}
 .ccard-stage{position:relative;perspective:1100px}
 .ccard{
   aspect-ratio:1.586;max-width:440px;width:100%;margin:0 auto;border-radius:24px;padding:22px 24px;display:flex;flex-direction:column;position:relative;overflow:hidden;color:#f4eee0;
