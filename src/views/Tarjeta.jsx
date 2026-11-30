@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { Check, ChevronLeft, ChevronRight, CreditCard, HandCoins, Pencil, Plus, Trash2, User, Users, Lock, Unlock, ShoppingBag, X } from 'lucide-react'
+import { useMemo, useRef, useState } from 'react'
+import { ArrowDown, Check, ChevronLeft, ChevronRight, CreditCard, HandCoins, Pencil, Plus, Trash2, User, Users, Lock, Unlock, ShoppingBag, X } from 'lucide-react'
 import CreditCardFace from '../components/CreditCardFace'
 import { Empty, Money } from '../components/ui'
 import { ChartPanel, Legend } from '../components/charts/kit'
@@ -22,6 +22,7 @@ export default function Tarjeta({ card, cardTx, cardPaid, getCat, onSetup, onAdd
   const [filter, setFilter] = useState('all')       // all | own | ext | <personKey>
   const [catF, setCatF] = useState('')              // '' = todas las categorías
   const [openP, setOpenP] = useState(null)
+  const purchaseSectionRef = useRef(null)
 
   const co = useMemo(() => card && cardOverview(card, cardTx, cardPaid), [card, cardTx, cardPaid])
   const owedCycles = useMemo(() => card ? peopleByCycle(cardTx, card.cutDay) : [], [card, cardTx])
@@ -67,6 +68,13 @@ export default function Tarjeta({ card, cardTx, cardPaid, getCat, onSetup, onAdd
   const listTotal = list.reduce((a, t) => a + t.amount, 0)
   const filtered = filter !== 'all' || !!catF
   const usedPct = card.limit > 0 ? Math.min(co.usedTotal / card.limit, 1) : 0
+  const viewCyclePurchases = key => {
+    setSel(key)
+    setFilter('all')
+    setCatF('')
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    purchaseSectionRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
+  }
 
   return (
     <div className="view tarjeta-view">
@@ -158,6 +166,7 @@ export default function Tarjeta({ card, cardTx, cardPaid, getCat, onSetup, onAdd
                     <span>{c.pending > 0 ? 'Te deben en este ciclo' : 'Ciclo al día'}</span>
                     <strong className="num">{fmt(c.pending)}</strong>
                     {c.settled > 0 && <small>Ya pagado {fmt(c.settled)}</small>}
+                    <button className="btn btn-ghost btn-sm" onClick={() => viewCyclePurchases(c.cut)}><ArrowDown />Ver compras</button>
                   </div>
                 </header>
                 <div className="people">
@@ -202,17 +211,17 @@ export default function Tarjeta({ card, cardTx, cardPaid, getCat, onSetup, onAdd
             ))}
           </div>
         )}
-        {owedCycles.length > 0 && (
+        {received > 0 && (
           <div className="received-summary">
             <HandCoins aria-hidden="true" />
-            <div><b>Total recibido de otras personas</b><small className="muted">Suma de compras externas marcadas como pagadas. No equivale al saldo actual de tus cuentas.</small></div>
+            <div><b>Total recibido hasta ahora</b><small className="muted">Suma de compras de otras personas que marcaste como pagadas. No descuenta gastos posteriores ni modifica tus cuentas.</small></div>
             <strong className="num"><Money value={received} /></strong>
           </div>
         )}
       </section>
 
       {/* Compras del ciclo */}
-      <section className="panel rise" style={{ '--i': 6 }}>
+      <section className="panel rise" id="card-cycle-purchases" ref={purchaseSectionRef} style={{ '--i': 6 }}>
         <div className="panel-h">
           <h3>Compras de este ciclo</h3>
           <span className="spacer" />
