@@ -224,6 +224,16 @@
 .lrow .lbl{display:inline-flex;align-items:center}
 
 .people{display:flex;flex-direction:column}
+.received-summary{display:flex;align-items:center;gap:14px;padding:14px 16px;margin:0 0 14px;border:1px solid color-mix(in srgb,var(--income) 28%,var(--line));border-radius:14px;background:color-mix(in srgb,var(--income) 7%,var(--ink-1))}
+.received-summary>svg{width:21px;height:21px;flex:none;color:var(--income)}
+.received-summary>div{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+.received-summary>div b{font-size:.9rem}
+.received-summary>div small{font-size:.76rem;line-height:1.4}
+.received-summary>strong{font-size:1.15rem;white-space:nowrap}
+.person-cycles{display:grid;gap:7px;padding:0 0 12px}
+.person-cycles>b{font-size:.8rem;color:var(--text-2)}
+.person-cycles>div{display:flex;justify-content:space-between;gap:12px;padding:8px 10px;border-radius:9px;background:var(--ink-2);font-size:.82rem}
+.person-cycles>div>span:last-child{text-align:right}
 .person{border-top:1px solid var(--line)}
 .person:first-child{border-top:0}
 .person-top{width:100%;display:flex;align-items:center;gap:14px;padding:14px 4px;text-align:left;border-radius:12px;transition:background .2s}

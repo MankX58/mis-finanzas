@@ -147,6 +147,17 @@ export function groupCycles(cardTx, cutDay) {
   return map
 }
 
+/** Reembolsos por persona y ciclo de corte. */
+export function personCycleSummary(cardTx, cutDay) {
+  return Object.values(groupCycles(cardTx, cutDay))
+    .map(c => ({
+      cut: c.cut,
+      pending: c.items.filter(t => !t.settled).reduce((a, t) => a + t.amount, 0),
+      settled: c.items.filter(t => t.settled).reduce((a, t) => a + t.amount, 0),
+    }))
+    .sort((a, b) => b.cut.localeCompare(a.cut))
+}
+
 /** Personas con saldo: color estable por orden de aparición, lista ordenada por pendiente. */
 export function peopleSummary(cardTx) {
   const map = {}

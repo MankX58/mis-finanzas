@@ -7,7 +7,7 @@ import Columns from '../components/charts/Columns'
 import CycleStrip from '../components/charts/CycleStrip'
 import {
   fmt, hexAlpha, cardOverview, cycleStart, payDateOf, shiftCycle, cycleStatus, peopleSummary, personKey,
-  dayShort, relDays, diffDays, today, monthShort, dayLabel,
+  personCycleSummary, dayShort, relDays, diffDays, today, monthShort, dayLabel,
 } from '../finance'
 
 const STATUS = {
@@ -58,6 +58,7 @@ export default function Tarjeta({ card, cardTx, cardPaid, getCat, onSetup, onAdd
   })
 
   const owed = people.reduce((a, p) => a + p.pending, 0)
+  const received = people.reduce((a, p) => a + p.settled, 0)
   const list = cyc.items
     .filter(t => filter === 'all' || (filter === 'own' ? !t.who : filter === 'ext' ? !!t.who : personKey(t.who) === filter))
     .filter(t => !catF || t.category === catF)
@@ -143,6 +144,13 @@ export default function Tarjeta({ card, cardTx, cardPaid, getCat, onSetup, onAdd
           <h3>Lo que te deben</h3><p>Compras de otras personas, separadas por quién</p><span className="spacer" />
           {owed > 0 && <span className="status" style={{ '--sc': 'var(--ext)' }}>Pendiente: <Money value={owed} /></span>}
         </div>
+        {people.length > 0 && (
+          <div className="received-summary">
+            <HandCoins aria-hidden="true" />
+            <div><b>Total que ya te pagaron</b><small className="muted">Suma de compras externas marcadas como pagadas; no descuenta gastos posteriores ni equivale al saldo de tus cuentas.</small></div>
+            <strong className="num"><Money value={received} /></strong>
+          </div>
+        )}
         {people.length === 0 ? (
           <Empty Icon={Users} title="Nadie te debe nada">Al anotar una compra, activa «Es de otra persona» y aquí verás cuánto debe cada quien.</Empty>
         ) : (
@@ -150,6 +158,7 @@ export default function Tarjeta({ card, cardTx, cardPaid, getCat, onSetup, onAdd
             {people.map(p => {
               const total = p.pending + p.settled
               const open = openP === p.key
+              const cuts = personCycleSummary(p.items, card.cutDay)
               return (
                 <div key={p.key} className={`person ${open ? 'open' : ''}`}>
                   <button className="person-top" onClick={() => setOpenP(open ? null : p.key)} aria-expanded={open}>
@@ -164,6 +173,15 @@ export default function Tarjeta({ card, cardTx, cardPaid, getCat, onSetup, onAdd
                   </button>
                   {open && (
                     <div className="person-body">
+                      <div className="person-cycles">
+                        <b>Por corte</b>
+                        {cuts.map(c => (
+                          <div key={c.cut}>
+                            <span>{dayShort(cycleStart(c.cut, card.cutDay))} – {dayShort(c.cut)}</span>
+                            <span className="num">{c.pending > 0 ? `Debe ${fmt(c.pending)}` : 'Al día'}{c.settled > 0 ? ` · Pagó ${fmt(c.settled)}` : ''}</span>
+                          </div>
+                        ))}
+                      </div>
                       {p.items.slice().sort((a, b) => b.date.localeCompare(a.date)).map(t => (
                         <div key={t.id} className="pitem">
                           <button className={`check ${t.settled ? 'on' : ''}`} onClick={() => onToggleSettled(t.id)} aria-pressed={!!t.settled} aria-label={t.settled ? 'Marcar como pendiente' : 'Marcar como pagado'}><Check /></button>
