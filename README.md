@@ -19,7 +19,7 @@ App de finanzas personales — ingresos, gastos y presupuestos en un solo lugar.
 
 ### Tarjeta de crédito
 
-Cada compra cae en el primer corte igual o posterior a su fecha (si el día de corte no existe en un mes corto, se usa el último día). El pago es el primer día de pago posterior al corte. Las compras marcadas «Es de otra persona» no suman a tu deuda propia; se agrupan por persona y se desglosan por ciclo, con sus saldos pendientes y pagados. La tarjeta también muestra cuánto has recibido según las compras externas marcadas como pagadas; es una suma informativa, no un saldo bancario, y no descuenta gastos posteriores. Los movimientos de la tarjeta son independientes de los ingresos y gastos del Resumen.
+Cada compra cae en el primer corte igual o posterior a su fecha (si el día de corte no existe en un mes corto, se usa el último día). El pago es el primer día de pago posterior al corte. Las compras marcadas «Es de otra persona» no suman a tu deuda propia; se agrupan primero por ciclo y luego por persona, con sus saldos pendientes y pagados. Las acciones para marcar pagos afectan solo al ciclo correspondiente. Los movimientos de la tarjeta son independientes de los ingresos y gastos del Resumen.
 
 Datos guardados: `mf_tx`, `mf_budgets`, `mf_cats`, `mf_card`, `mf_card_tx`, `mf_card_paid`.
 

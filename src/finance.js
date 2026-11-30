@@ -147,17 +147,6 @@ export function groupCycles(cardTx, cutDay) {
   return map
 }
 
-/** Reembolsos por persona y ciclo de corte. */
-export function personCycleSummary(cardTx, cutDay) {
-  return Object.values(groupCycles(cardTx, cutDay))
-    .map(c => ({
-      cut: c.cut,
-      pending: c.items.filter(t => !t.settled).reduce((a, t) => a + t.amount, 0),
-      settled: c.items.filter(t => t.settled).reduce((a, t) => a + t.amount, 0),
-    }))
-    .sort((a, b) => b.cut.localeCompare(a.cut))
-}
-
 /** Personas con saldo: color estable por orden de aparición, lista ordenada por pendiente. */
 export function peopleSummary(cardTx) {
   const map = {}
@@ -172,6 +161,28 @@ export function peopleSummary(cardTx) {
   return Object.values(map)
     .map((p, i) => ({ ...p, color: PEOPLE_COLORS[i % PEOPLE_COLORS.length] }))
     .sort((a, b) => b.pending - a.pending || b.settled - a.settled)
+}
+
+/** Compras ajenas agrupadas primero por corte y luego por persona. */
+export function peopleByCycle(cardTx, cutDay) {
+  const colors = new Map(peopleSummary(cardTx).map(p => [p.key, p.color]))
+  return Object.values(groupCycles(cardTx.filter(t => t.who), cutDay))
+    .map(c => {
+      const people = peopleSummary(c.items).map(p => ({ ...p, color: colors.get(p.key) || p.color }))
+      return {
+        cut: c.cut,
+        start: cycleStart(c.cut, cutDay),
+        pending: people.reduce((a, p) => a + p.pending, 0),
+        settled: people.reduce((a, p) => a + p.settled, 0),
+        people,
+      }
+    })
+    .sort((a, b) => b.cut.localeCompare(a.cut))
+}
+
+/** Marca como pagadas solo las compras de una persona dentro del corte indicado. */
+export function setPersonCycleSettled(cardTx, key, settled, cutDay, cut) {
+  return cardTx.map(t => personKey(t.who) === key && cycleOf(t.date, cutDay) === cut ? { ...t, settled } : t)
 }
 
 /** Resumen de la tarjeta a hoy: deuda propia global, extractos por pagar y ciclo en curso. */

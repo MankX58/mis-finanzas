@@ -8,7 +8,7 @@ import Movimientos from './views/Movimientos'
 import Tarjeta from './views/Tarjeta'
 import Presupuesto from './views/Presupuesto'
 import Ajustes from './views/Ajustes'
-import { thisMonth, monthTotals, peopleSummary, personKey, accountBalances } from './finance'
+import { thisMonth, monthTotals, peopleSummary, personKey, setPersonCycleSettled, accountBalances } from './finance'
 
 const NO_FILTERS = { q: '', type: '', cat: '', month: '', acc: '' }
 
@@ -159,9 +159,9 @@ export default function App({ user, initial, onChange, onSignOut }) {
     say('Compra eliminada', () => setCardTx(p => [...p, gone]))
   }
   const toggleSettled = id => setCardTx(p => p.map(t => (t.id === id ? { ...t, settled: !t.settled } : t)))
-  const settlePerson = (key, value) => {
-    setCardTx(p => p.map(t => (personKey(t.who) === key ? { ...t, settled: value } : t)))
-    say(value ? 'Cuentas saldadas ✓' : 'Cuentas reabiertas')
+  const settlePerson = (key, value, cut) => {
+    setCardTx(p => setPersonCycleSettled(p, key, value, card.cutDay, cut))
+    say(value ? 'Cuentas de este ciclo saldadas ✓' : 'Cuentas de este ciclo reabiertas')
   }
   const togglePaid = cut => {
     const wasPaid = !!cardPaid[cut]

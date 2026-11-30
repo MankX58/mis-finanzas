@@ -6,8 +6,8 @@ import { ChartPanel, Legend } from '../components/charts/kit'
 import Columns from '../components/charts/Columns'
 import CycleStrip from '../components/charts/CycleStrip'
 import {
-  fmt, hexAlpha, cardOverview, cycleStart, payDateOf, shiftCycle, cycleStatus, peopleSummary, personKey,
-  personCycleSummary, dayShort, relDays, diffDays, today, monthShort, dayLabel,
+  fmt, hexAlpha, cardOverview, cycleStart, payDateOf, shiftCycle, cycleStatus, peopleByCycle, peopleSummary, personKey,
+  dayShort, relDays, diffDays, today, monthShort, dayLabel,
 } from '../finance'
 
 const STATUS = {
@@ -24,7 +24,8 @@ export default function Tarjeta({ card, cardTx, cardPaid, getCat, onSetup, onAdd
   const [openP, setOpenP] = useState(null)
 
   const co = useMemo(() => card && cardOverview(card, cardTx, cardPaid), [card, cardTx, cardPaid])
-  const people = useMemo(() => peopleSummary(cardTx), [cardTx])
+  const owedCycles = useMemo(() => card ? peopleByCycle(cardTx, card.cutDay) : [], [card, cardTx])
+  const received = owedCycles.reduce((a, c) => a + c.settled, 0)
 
   if (!card) {
     return (
@@ -57,8 +58,6 @@ export default function Tarjeta({ card, cardTx, cardPaid, getCat, onSetup, onAdd
     return { key: k, label: monthShort(k.slice(0, 7)), values: [c?.own || 0, c?.ext || 0], pay: payDateOf(k, card.payDay) }
   })
 
-  const owed = people.reduce((a, p) => a + p.pending, 0)
-  const received = people.reduce((a, p) => a + p.settled, 0)
   const list = cyc.items
     .filter(t => filter === 'all' || (filter === 'own' ? !t.who : filter === 'ext' ? !!t.who : personKey(t.who) === filter))
     .filter(t => !catF || t.category === catF)
@@ -141,65 +140,73 @@ export default function Tarjeta({ card, cardTx, cardPaid, getCat, onSetup, onAdd
       {/* Personas */}
       <section className="panel rise" style={{ '--i': 5, marginBottom: 16 }}>
         <div className="panel-h">
-          <h3>Lo que te deben</h3><p>Compras de otras personas, separadas por quién</p><span className="spacer" />
-          {owed > 0 && <span className="status" style={{ '--sc': 'var(--ext)' }}>Pendiente: <Money value={owed} /></span>}
+          <h3>Lo que te deben por ciclo</h3><p>Cuánto corresponde pagar en cada corte, separado por persona.</p>
         </div>
-        {people.length > 0 && (
-          <div className="received-summary">
-            <HandCoins aria-hidden="true" />
-            <div><b>Total que ya te pagaron</b><small className="muted">Suma de compras externas marcadas como pagadas; no descuenta gastos posteriores ni equivale al saldo de tus cuentas.</small></div>
-            <strong className="num"><Money value={received} /></strong>
-          </div>
-        )}
-        {people.length === 0 ? (
+        {owedCycles.length === 0 ? (
           <Empty Icon={Users} title="Nadie te debe nada">Al anotar una compra, activa «Es de otra persona» y aquí verás cuánto debe cada quien.</Empty>
         ) : (
-          <div className="people">
-            {people.map(p => {
-              const total = p.pending + p.settled
-              const open = openP === p.key
-              const cuts = personCycleSummary(p.items, card.cutDay)
-              return (
-                <div key={p.key} className={`person ${open ? 'open' : ''}`}>
-                  <button className="person-top" onClick={() => setOpenP(open ? null : p.key)} aria-expanded={open}>
-                    <span className="avatar" style={{ background: hexAlpha(p.color, .2), color: p.color, boxShadow: `inset 0 0 0 1.5px ${hexAlpha(p.color, .55)}` }}>{p.name.slice(0, 1).toUpperCase()}</span>
-                    <span className="person-info">
-                      <b>{p.name}</b>
-                      <span className="muted">{p.count} compra{p.count !== 1 ? 's' : ''} · {p.pending > 0 ? `debe ${fmt(p.pending)}` : 'al día'}</span>
-                      <span className="bar"><b style={{ width: `${total ? (p.settled / total) * 100 : 0}%`, background: p.color }} /></span>
-                    </span>
-                    <span className="person-amt num">{fmt(p.pending)}</span>
-                    <ChevronRight className="chev" />
-                  </button>
-                  {open && (
-                    <div className="person-body">
-                      <div className="person-cycles">
-                        <b>Por corte</b>
-                        {cuts.map((c, i) => (
-                          <div key={c.cut} style={{ '--i': i }}>
-                            <span>{dayShort(cycleStart(c.cut, card.cutDay))} – {dayShort(c.cut)}</span>
-                            <span className="num">{c.pending > 0 ? `Debe ${fmt(c.pending)}` : 'Al día'}{c.settled > 0 ? ` · Pagó ${fmt(c.settled)}` : ''}</span>
+          <div className="owed-cycles">
+            {owedCycles.map(c => (
+              <section className="owed-cycle" key={c.cut}>
+                <header className="owed-cycle-head">
+                  <div className="owed-cycle-title">
+                    <small>Ciclo de tarjeta</small>
+                    <h4>{dayShort(c.start)} al {dayShort(c.cut)}</h4>
+                    <span className="muted">Corte {dayShort(c.cut)} de {c.cut.slice(0, 4)}</span>
+                  </div>
+                  <div className="owed-cycle-total">
+                    <span>{c.pending > 0 ? 'Te deben en este ciclo' : 'Ciclo al día'}</span>
+                    <strong className="num">{fmt(c.pending)}</strong>
+                    {c.settled > 0 && <small>Ya pagado {fmt(c.settled)}</small>}
+                  </div>
+                </header>
+                <div className="people">
+                  {c.people.map(p => {
+                    const personId = `${c.cut}:${p.key}`
+                    const total = p.pending + p.settled
+                    const open = openP === personId
+                    return (
+                      <div key={p.key} className={`person ${open ? 'open' : ''}`}>
+                        <button className="person-top" onClick={() => setOpenP(open ? null : personId)} aria-expanded={open}>
+                          <span className="avatar" style={{ background: hexAlpha(p.color, .2), color: p.color, boxShadow: `inset 0 0 0 1.5px ${hexAlpha(p.color, .55)}` }}>{p.name.slice(0, 1).toUpperCase()}</span>
+                          <span className="person-info">
+                            <b>{p.name}</b>
+                            <span className="muted">{p.count} compra{p.count !== 1 ? 's' : ''} · {p.pending > 0 ? `debe ${fmt(p.pending)}` : 'al día'}{p.settled > 0 ? ` · pagó ${fmt(p.settled)}` : ''}</span>
+                            <span className="bar"><b style={{ width: `${total ? (p.settled / total) * 100 : 0}%`, background: p.color }} /></span>
+                          </span>
+                          <span className="person-amt num">{fmt(p.pending)}</span>
+                          <ChevronRight className="chev" />
+                        </button>
+                        {open && (
+                          <div className="person-body">
+                            {p.items.slice().sort((a, b) => b.date.localeCompare(a.date)).map((t, i) => (
+                              <div key={t.id} className="pitem" style={{ '--i': Math.min(i, 8) }}>
+                                <button className={`check ${t.settled ? 'on' : ''}`} onClick={() => onToggleSettled(t.id)} aria-pressed={!!t.settled} aria-label={t.settled ? 'Marcar como pendiente' : 'Marcar como pagado'}><Check /></button>
+                                <span className="pitem-info"><b>{t.note || getCat('expense', t.category).name}</b><small className="muted">{dayShort(t.date)}</small></span>
+                                <span className={`num ${t.settled ? 'muted done' : ''}`}>{fmt(t.amount)}</span>
+                                <button className="icon-btn" onClick={() => onEdit(t.id)} aria-label={`Editar el valor de ${t.note || 'la compra'}`} title="Editar valor"><Pencil /></button>
+                              </div>
+                            ))}
+                            <div className="person-actions">
+                              {p.pending > 0
+                                ? <button className="btn btn-ghost btn-sm" onClick={() => onSettlePerson(p.key, true, c.cut)}><HandCoins />{p.name} pagó este ciclo ({fmt(p.pending)})</button>
+                                : <button className="btn btn-ghost btn-sm" onClick={() => onSettlePerson(p.key, false, c.cut)}>Reabrir pagos de este ciclo</button>}
+                            </div>
                           </div>
-                        ))}
+                        )}
                       </div>
-                      {p.items.slice().sort((a, b) => b.date.localeCompare(a.date)).map(t => (
-                        <div key={t.id} className="pitem">
-                          <button className={`check ${t.settled ? 'on' : ''}`} onClick={() => onToggleSettled(t.id)} aria-pressed={!!t.settled} aria-label={t.settled ? 'Marcar como pendiente' : 'Marcar como pagado'}><Check /></button>
-                          <span className="pitem-info"><b>{t.note || getCat('expense', t.category).name}</b><small className="muted">{dayShort(t.date)}</small></span>
-                          <span className={`num ${t.settled ? 'muted done' : ''}`}>{fmt(t.amount)}</span>
-                          <button className="icon-btn" onClick={() => onEdit(t.id)} aria-label={`Editar el valor de ${t.note || 'la compra'}`} title="Editar valor"><Pencil /></button>
-                        </div>
-                      ))}
-                      <div className="person-actions">
-                        {p.pending > 0
-                          ? <button className="btn btn-ghost btn-sm" onClick={() => onSettlePerson(p.key, true)}><HandCoins />{p.name} pagó todo ({fmt(p.pending)})</button>
-                          : <button className="btn btn-ghost btn-sm" onClick={() => onSettlePerson(p.key, false)}>Reabrir cuentas</button>}
-                      </div>
-                    </div>
-                  )}
+                    )
+                  })}
                 </div>
-              )
-            })}
+              </section>
+            ))}
+          </div>
+        )}
+        {owedCycles.length > 0 && (
+          <div className="received-summary">
+            <HandCoins aria-hidden="true" />
+            <div><b>Total recibido de otras personas</b><small className="muted">Suma de compras externas marcadas como pagadas. No equivale al saldo actual de tus cuentas.</small></div>
+            <strong className="num"><Money value={received} /></strong>
           </div>
         )}
       </section>

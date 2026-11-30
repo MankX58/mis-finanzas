@@ -1,6 +1,6 @@
 // Chequeo de la lógica de ciclos de tarjeta. Ejecutar: node scripts/check-finance.mjs
 import assert from 'node:assert/strict'
-import { cycleOf, payDateOf, cycleStart, shiftCycle, cycleStatus, cardOverview, peopleSummary, personCycleSummary, groupCycles } from '../src/finance.js'
+import { cycleOf, payDateOf, cycleStart, shiftCycle, cycleStatus, cardOverview, peopleSummary, peopleByCycle, setPersonCycleSettled, groupCycles } from '../src/finance.js'
 
 // una compra cae en el primer corte >= su fecha
 assert.equal(cycleOf('2026-11-15', 15), '2026-11-15')           // el día del corte aún cuenta
@@ -38,18 +38,22 @@ assert.equal(co.debt, 100)                                       // el ciclo de 
 const p = peopleSummary(tx)
 assert.equal(p.length, 1)
 assert.deepEqual([p[0].pending, p[0].settled], [40, 60])
-assert.deepEqual(personCycleSummary(p[0].items, 15), [
-  { cut: '2026-11-15', pending: 40, settled: 60 },
+const owedCycles = peopleByCycle([
+  { id: '5', who: 'Esteban', date: '2026-11-05', amount: 500000, settled: false },
+  { id: '6', who: 'Esteban', date: '2026-11-20', amount: 1500000, settled: false },
+  { id: '7', who: 'Ana', date: '2026-10-10', amount: 100000, settled: true },
+], 15)
+assert.deepEqual(owedCycles.map(c => [c.cut, c.pending, c.settled, c.people.map(person => [person.name, person.pending, person.settled])]), [
+  ['2026-12-15', 1500000, 0, [['Esteban', 1500000, 0]]],
+  ['2026-11-15', 500000, 0, [['Esteban', 500000, 0]]],
+  ['2026-10-15', 0, 100000, [['Ana', 0, 100000]]],
 ])
-assert.deepEqual(personCycleSummary([
-  { date: '2026-11-05', amount: 500000, settled: false },
-  { date: '2026-11-20', amount: 1500000, settled: false },
-  { date: '2026-10-10', amount: 100000, settled: true },
-], 15), [
-  { cut: '2026-12-15', pending: 1500000, settled: 0 },
-  { cut: '2026-11-15', pending: 500000, settled: 0 },
-  { cut: '2026-10-15', pending: 0, settled: 100000 },
-])
+const settledCycle = setPersonCycleSettled([
+  { who: 'Esteban', date: '2026-11-05', amount: 500000, settled: false },
+  { who: 'Esteban', date: '2026-11-20', amount: 1500000, settled: false },
+  { who: 'Ana', date: '2026-11-05', amount: 200000, settled: false },
+], 'esteban', true, 15, '2026-11-15')
+assert.deepEqual(settledCycle.map(t => t.settled), [true, false, false])
 console.log('finance ✓')
 
 // ─── cuentas: saldo inicial + movimientos ± transferencias; lo sin cuenta va aparte
