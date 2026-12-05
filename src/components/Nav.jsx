@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { LayoutDashboard, ReceiptText, CreditCard, Target, Settings, Plus } from 'lucide-react'
 import { Brand, Money } from './ui'
-import { monthName } from '../finance'
 
 export const TABS = [
   { id: 'resumen',     label: 'Resumen',      short: 'Resumen', Icon: LayoutDashboard },
@@ -61,7 +60,7 @@ export default function Nav({ active, onChange, onAdd, addLabel, month, balance 
       ))}
       <i className="nav-ind" aria-hidden="true" />
       <div className="nav-foot">
-        <small>Balance de {monthName(month)}</small>
+        <small>Saldo total</small>
         <b className={`display ${balance >= 0 ? 'pos' : 'neg'}`}><Money value={balance} /></b>
       </div>
     </nav>

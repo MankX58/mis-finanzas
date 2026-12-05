@@ -10,13 +10,16 @@ import Columns from '../components/charts/Columns'
 import Calendar from '../components/charts/Calendar'
 import {
   fmt, fmtSigned, monthTotals, monthTitle, monthName, monthShort, shiftMonth, dailyExpenses, cumulative, lastMonths,
-  daysInMonth, thisMonth, today, cardOverview, dayShort, relDays, diffDays,
+  daysInMonth, thisMonth, today, cardOverview, dayShort, relDays, diffDays, ld, sv,
 } from '../finance'
 
 const WEEKDAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
 
 export default function Resumen({ tx, accounts = [], balances = {}, getCat, month, setMonth, card, cardTx, cardPaid, goTo, onEdit, onDelete, onAdd }) {
   const [active, setActive] = useState(null)
+  const [mode, setModeState] = useState(() => ld('mf_resumen_mode', 'global'))
+  const setMode = m => { setModeState(m); sv('mf_resumen_mode', m) }
+  const isGlobal = mode === 'global'
   const now = thisMonth()
   const T = useMemo(() => monthTotals(tx, month), [tx, month])
   const P = useMemo(() => monthTotals(tx, shiftMonth(month, -1)), [tx, month])
@@ -68,11 +71,16 @@ export default function Resumen({ tx, accounts = [], balances = {}, getCat, mont
 
   // Mes actual: lo que debes hoy en la tarjeta (solo lo tuyo, mismo número que la tarjeta de abajo y la pestaña Tarjeta).
   // Otros meses: tus compras propias con tarjeta hechas ese mes.
+  // Global (por defecto): todo lo que ha entrado y salido, sin importar el mes, menos lo tuyo en todos los cortes sin pagar
+  // (actual y próximo). Así un gasto de otro mes sale de la misma bolsa y no te deja en negativo si aún te queda plata.
   const isNow = month === now
-  const cardOwn = isNow && co ? co.debt : cardTx.filter(t => !t.who && t.date.startsWith(month)).reduce((a, t) => a + t.amount, 0)
-  const withCard = T.bal - cardOwn
+  const G = useMemo(() => monthTotals(tx, ''), [tx]) // '' = todos los meses
+  const B = isGlobal ? G : T
+  const debtNow = isGlobal || isNow
+  const cardOwn = debtNow && co ? co.debt : cardTx.filter(t => !t.who && t.date.startsWith(month)).reduce((a, t) => a + t.amount, 0)
+  const withCard = B.bal - cardOwn
 
-  const saved = T.inc > 0 ? Math.round((T.bal / T.inc) * 100) : null
+  const saved = B.inc > 0 ? Math.round((B.bal / B.inc) * 100) : null
   const expDelta = P.exp > 0 ? Math.round(((T.exp - P.exp) / P.exp) * 100) : null
 
   return (
@@ -109,28 +117,33 @@ export default function Resumen({ tx, accounts = [], balances = {}, getCat, mont
       {/* Balance + tarjeta */}
       <div className="grid g21">
         <section className="panel rise" style={{ '--i': 1 }}>
-          <div className="panel-h"><h3>Tus cuentas de {monthTitle(month)}</h3>
+          <div className="panel-h"><h3>{isGlobal ? 'Tu saldo total' : `Tus cuentas de ${monthTitle(month)}`}</h3>
             {saved !== null && <span className={`delta ${saved >= 0 ? 'good' : 'bad'}`}><PiggyBank />{saved >= 0 ? `Ahorraste el ${saved}% de lo que entró` : 'Gastaste más de lo que entró'}</span>}
+            <span className="spacer" />
+            <div className="chips" role="group" aria-label="Cómo hacer las cuentas" style={{ padding: 0, margin: 0, mask: 'none' }}>
+              <button type="button" className="chip" aria-pressed={isGlobal} onClick={() => setMode('global')}>Global</button>
+              <button type="button" className="chip" aria-pressed={!isGlobal} onClick={() => setMode('month')}>Mes a mes</button>
+            </div>
           </div>
           <div className="accounts">
             <div className="acct">
               <span className="muted">Sin tarjeta</span>
-              <b className={`display hero-num ${T.bal >= 0 ? '' : 'neg'}`}><Money value={T.bal} /></b>
-              <small className="muted">Ingresos menos gastos</small>
+              <b className={`display hero-num ${B.bal >= 0 ? '' : 'neg'}`}><Money value={B.bal} /></b>
+              <small className="muted">{isGlobal ? 'Todo lo que ha entrado menos todo lo que ha salido' : 'Ingresos menos gastos del mes'}</small>
             </div>
             <div className="acct">
               <span className="muted">Con tarjeta</span>
               <b className={`display hero-num ${withCard >= 0 ? '' : 'neg'}`}><Money value={withCard} /></b>
-              <small className="muted">{cardOwn > 0 ? (isNow ? 'Descontando lo que debes en la tarjeta' : 'Descontando tus compras con tarjeta del mes') : 'No debes nada en la tarjeta'}</small>
+              <small className="muted">{cardOwn > 0 ? (debtNow ? 'Descontando lo que debes en la tarjeta (todos los cortes sin pagar)' : 'Descontando tus compras con tarjeta del mes') : 'No debes nada en la tarjeta'}</small>
             </div>
           </div>
           <div className="ledger">
-            <div className="lrow"><span className="lbl">Entraron</span><i className="leader" /><span className="val num pos">+{fmt(T.inc)}</span></div>
+            <div className="lrow"><span className="lbl">Entraron</span><i className="leader" /><span className="val num pos">+{fmt(B.inc)}</span></div>
             <div className="lrow"><span className="lbl">Salieron</span><i className="leader" />
-              {expDelta !== null && <span className={`delta ${expDelta <= 0 ? 'good' : 'bad'}`}>{expDelta <= 0 ? <TrendingDown /> : <TrendingUp />}{Math.abs(expDelta)}% vs {prevName}</span>}
-              <span className="val num neg">−{fmt(T.exp)}</span></div>
-            <div className="lrow total"><span className="lbl">Te quedan sin tarjeta</span><i className="leader" /><span className={`val num ${T.bal >= 0 ? 'pos' : 'neg'}`}>{fmtSigned(T.bal)}</span></div>
-            <div className="lrow"><span className="lbl">{isNow ? 'Deuda de la tarjeta · solo lo tuyo' : 'Compras con tarjeta · solo lo tuyo'}</span><i className="leader" /><span className="val num neg">−{fmt(cardOwn)}</span></div>
+              {!isGlobal && expDelta !== null && <span className={`delta ${expDelta <= 0 ? 'good' : 'bad'}`}>{expDelta <= 0 ? <TrendingDown /> : <TrendingUp />}{Math.abs(expDelta)}% vs {prevName}</span>}
+              <span className="val num neg">−{fmt(B.exp)}</span></div>
+            <div className="lrow total"><span className="lbl">Te quedan sin tarjeta</span><i className="leader" /><span className={`val num ${B.bal >= 0 ? 'pos' : 'neg'}`}>{fmtSigned(B.bal)}</span></div>
+            <div className="lrow"><span className="lbl">{debtNow ? 'Deuda de la tarjeta · solo lo tuyo' : 'Compras con tarjeta · solo lo tuyo'}</span><i className="leader" /><span className="val num neg">−{fmt(cardOwn)}</span></div>
             <div className="lrow total"><span className="lbl">Te quedan con tarjeta</span><i className="leader" /><span className={`val num ${withCard >= 0 ? 'pos' : 'neg'}`}>{fmtSigned(withCard)}</span></div>
           </div>
         </section>

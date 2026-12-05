@@ -45,7 +45,7 @@ export default function App({ user, initial, onChange, onSignOut }) {
 
   const getCat = useCallback((type, id) => cats[type]?.find(c => c.id === id) || { id, name: 'Sin categoría', color: '#8c919b' }, [cats])
   const people = useMemo(() => peopleSummary(cardTx), [cardTx])
-  const balance = useMemo(() => monthTotals(tx, thisMonth()).bal, [tx])
+  const balance = useMemo(() => monthTotals(tx, '').bal, [tx]) // saldo total, todos los meses
   const balances = useMemo(() => accountBalances(accounts, tx, transfers), [accounts, tx, transfers])
   const unassigned = useMemo(() => tx.filter(t => !accounts.some(a => a.id === t.account)).length, [tx, accounts])
 

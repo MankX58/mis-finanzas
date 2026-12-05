@@ -76,3 +76,15 @@ console.log('finance ✓')
   assert.deepEqual(accountBalances([], [], []), { '': 0 })
 }
 console.log('check-finance: cuentas ok')
+
+// ─── vista global: '' suma todos los meses, así un gasto de otro mes sale de la misma bolsa
+{
+  const { monthTotals } = await import('../src/finance.js')
+  const tx = [
+    { type: 'income', amount: 1000, date: '2026-11-01' },
+    { type: 'expense', amount: 300, date: '2026-12-02' },
+  ]
+  assert.equal(monthTotals(tx, '2026-12').bal, -300)  // mes a mes: diciembre queda en negativo
+  assert.equal(monthTotals(tx, '').bal, 700)           // global: aún te quedan 700
+}
+console.log('check-finance: global ok')
