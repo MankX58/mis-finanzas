@@ -8,10 +8,15 @@ const init = () => {
   jwks ??= createRemoteJWKSet(new URL(`${process.env.NEON_AUTH_BASE_URL.replace(/\/$/, '')}/.well-known/jwks.json`))
 }
 
+// Neon Auth también entrega tokens anónimos (sin sesión, rol «anonymous», sub «anonymous») firmados con la misma
+// clave: se rechazan, o cualquiera podría leer y escribir una fila compartida.
 async function userId(req) {
   const token = req.headers.get('authorization')?.replace(/^Bearer /, '')
   if (!token) return null
-  try { return (await jwtVerify(token, jwks)).payload.sub || null } catch { return null }
+  try {
+    const { payload } = await jwtVerify(token, jwks)
+    return payload.role === 'anonymous' || payload.sub === 'anonymous' ? null : payload.sub || null
+  } catch { return null }
 }
 
 const json = (body, status = 200) => Response.json(body, { status })
