@@ -113,8 +113,12 @@ console.log('check-finance: global ok')
     cats: DEFAULT_CATS, card: { cutDay: 22, payDay: 14 }, cardTx: [], cardPaid: { '2026-11-22': true }, owedArchived: { '2026-10-22': false }, accounts: [], transfers: [] }
   assert.equal(validState(ok), true)
   assert.equal(validState({ tx: [{ id: 'v', amount: null, date: '' }] }), true)   // datos viejos: no se bloquean
+  // Planes: deudas propias y metas de ahorro
+  assert.equal(validState({ ...ok, debts: [{ id: 'd1', name: 'Moto', amount: 4e6, quota: 35e4, day: 12, date: '2026-11-02' }],
+    goals: [{ id: 'g1', name: 'SOAT', saved: 22e4, target: 65e4, by: '2027-02-28', date: '2026-11-02' }, { id: 'g2', name: 'Colchón', saved: 8e4, date: '2026-11-02' }] }), true)
   for (const bad of [null, [], {}, { tx: {} }, { ...ok, extra: 1 }, { tx: [{ amount: '5' }] }, { tx: [{ date: '2/11/2026' }] }, { tx: ['x'] },
-    { ...ok, card: [] }, { ...ok, cardPaid: [] }, { ...ok, owedArchived: { a: {} } }, { ...ok, cats: { expense: {} } }])
+    { ...ok, card: [] }, { ...ok, cardPaid: [] }, { ...ok, owedArchived: { a: {} } }, { ...ok, cats: { expense: {} } },
+    { ...ok, debts: {} }, { ...ok, debts: [{ amount: '9' }] }, { ...ok, goals: ['x'] }, { ...ok, goals: [{ date: '28/02/2027' }] }])
     assert.equal(validState(bad), false, JSON.stringify(bad)?.slice(0, 60))
   console.log('check-finance: validación de la API ok')
 }

@@ -21,7 +21,7 @@ async function userId(req) {
 
 // Forma del documento que guarda la app (App.jsx → onChange). Solo esas claves; tx es obligatoria.
 const obj = v => !!v && typeof v === 'object' && !Array.isArray(v)
-const LISTS = ['tx', 'budgets', 'cardTx', 'accounts', 'transfers']
+const LISTS = ['tx', 'budgets', 'cardTx', 'accounts', 'transfers', 'debts', 'goals']   // debts y goals: Planes (solo van si hay alguna)
 const MAPS = ['cardPaid', 'owedArchived']
 // Tolerante con lo que pudieron dejar versiones viejas (monto null por un parseFloat vacío, fecha vacía), para no bloquear el guardado.
 const item = t => obj(t) && (t.amount == null || Number.isFinite(t.amount)) && (t.date === undefined || /^(\d{4}-\d{2}-\d{2})?$/.test(t.date))
