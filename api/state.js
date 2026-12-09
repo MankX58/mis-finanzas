@@ -19,7 +19,8 @@ async function userId(req) {
   } catch { return null }
 }
 
-const json = (body, status = 200) => Response.json(body, { status })
+// Datos de cada persona: que ningún navegador ni caché intermedia los guarde.
+const json = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'private, no-store' } })
 
 export async function GET(req) {
   init()
