@@ -61,6 +61,7 @@ h1,h2,h3{font-weight:600;letter-spacing:-.01em}
 /* ─── MOVIMIENTO ───────────────────────────────────────────────────────────── */
 @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes navIn{from{opacity:0}to{opacity:1}}
 @keyframes sheetUp{from{transform:translateY(100%)}to{transform:none}}   /* hoja inferior: sube desde el borde, sin fundido (solo transform: lo más barato para la GPU) */
 @keyframes sheetIn{from{transform:translateY(14px) scale(.97);opacity:0}to{transform:none;opacity:1}}
 @keyframes toastIn{from{transform:translateY(20px) scale(.96);opacity:0}to{transform:none;opacity:1}}
@@ -192,30 +193,39 @@ h1,h2,h3{font-weight:600;letter-spacing:-.01em}
   .nav-add button:hover{transform:translateY(-2px)}
   .main{padding:34px 28px 60px}
 }
-/* escritorio: barra lateral con etiquetas */
+/* escritorio: barra lateral con etiquetas. Contraída (.mini) vuelve al riel de la tablet: cambia de golpe, sin animar
+   el ancho (animarlo rehace el diseño de toda la página en cada cuadro). */
+.nav .nav-fold{display:none}   /* .nav delante: .icon-btn, más abajo, la volvía a mostrar en la tablet */
 @media (min-width:1080px){
-  .nav{flex-basis:256px;padding:20px}
-  .nav-brand{justify-content:flex-start;gap:11px;align-items:center;padding:0 8px;margin-bottom:22px}
-  .nav-brand span{display:flex;flex-direction:column;line-height:1.25}
+  .nav .nav-fold{display:inline-grid;flex:none;width:36px;height:36px;margin:0 -6px 0 auto;border-radius:10px}
+  .nav-fold svg{width:18px;height:18px}
+  .nav.mini .nav-brand{flex-direction:column;align-items:center;gap:10px}
+  .nav.mini .nav-fold{margin:0}
+  .nav.mini .nav-kbd{display:none}
+  .nav.mini>*{animation:navIn .25s var(--ease)}   /* al contraer o abrir, el contenido entra con un fundido corto (otro nombre: así se reinicia) */
+  .nav:not(.mini){flex-basis:256px;padding:20px}
+  .nav:not(.mini)>*{animation:fade .25s var(--ease)}
+  .nav:not(.mini) .nav-brand{justify-content:flex-start;gap:11px;align-items:center;padding:0 8px;margin-bottom:22px}
+  .nav:not(.mini) .nav-brand span{display:flex;flex-direction:column;line-height:1.25}
   .nav-brand b{font-weight:600;font-size:.95rem}
   .nav-brand small{color:var(--muted);font-size:.78rem}
-  .nav-item{flex-direction:row;justify-content:flex-start;gap:12px;padding:0 14px;min-height:46px;font-size:.9rem;font-weight:550}
-  .nav-ico{width:auto;height:auto;background:none!important}
-  .nav-item[aria-current=page] svg{color:var(--brass)}
-  .nav-item:not([aria-current]):hover{background:rgba(255,255,255,.04)}
-  .nav-lbl{flex:1;text-align:left}
-  .nav-item svg{width:20px;height:20px}
-  .nav-ind{
+  .nav:not(.mini) .nav-item{flex-direction:row;justify-content:flex-start;gap:12px;padding:0 14px;min-height:46px;font-size:.9rem;font-weight:550}
+  .nav:not(.mini) .nav-ico{width:auto;height:auto;background:none!important}
+  .nav:not(.mini) .nav-item[aria-current=page] svg{color:var(--brass)}
+  .nav:not(.mini) .nav-item:not([aria-current]):hover{background:rgba(255,255,255,.04)}
+  .nav:not(.mini) .nav-lbl{flex:1;text-align:left}
+  .nav:not(.mini) .nav-item svg{width:20px;height:20px}
+  .nav:not(.mini) .nav-ind{
     display:block;position:absolute;z-index:0;left:0;top:0;pointer-events:none;
     width:var(--ind-w,0);height:var(--ind-h,0);border-radius:14px;opacity:var(--ind-o,1);
     background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);
     transform:translate(var(--ind-x,0px),var(--ind-y,0px));transition:transform .5s var(--snap),opacity .3s;
   }
   .nav-ind::before{content:'';position:absolute;left:0;top:50%;width:4px;height:22px;margin-top:-11px;border-radius:99px;background:var(--brass)}
-  .nav-add button{display:flex;align-items:center;justify-content:center;gap:9px;font-weight:650;font-size:.9rem;height:48px}
-  .nav-add svg{width:20px;height:20px}
-  .nav-add .nav-add-label{display:inline;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* una línea: el alto no cambia entre pestañas */
-  .nav-foot{display:block;order:20;margin-top:auto;padding:16px 8px 0;border-top:1px solid var(--line)}
+  .nav:not(.mini) .nav-add button{display:flex;align-items:center;justify-content:center;gap:9px;font-weight:650;font-size:.9rem;height:48px}
+  .nav:not(.mini) .nav-add svg{width:20px;height:20px}
+  .nav:not(.mini) .nav-add .nav-add-label{display:inline;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* una línea: el alto no cambia entre pestañas */
+  .nav:not(.mini) .nav-foot{display:block;order:20;margin-top:auto;padding:16px 8px 0;border-top:1px solid var(--line)}
   .nav-foot b{display:block;font-size:1.25rem;margin-top:2px}
   .nav-foot small{color:var(--muted);font-size:.78rem}
   .main{padding:40px 40px 70px}

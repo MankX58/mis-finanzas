@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
-import { House, ReceiptText, CreditCard, Target, Settings, Plus } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { House, ReceiptText, CreditCard, Target, Settings, Plus, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { Brand, Money } from './ui'
+import { ld, sv } from '../finance'
 
 export const TABS = [
   { id: 'resumen',     label: 'Inicio',      Icon: House },
@@ -13,6 +14,11 @@ export const TABS = [
 /** Una sola barra que cambia de forma: inferior con botón flotante (móvil), riel (tablet) o lateral (PC). */
 export default function Nav({ active, onChange, onAdd, addLabel, balance, brandShare }) {
   const ref = useRef(null)
+  // En PC la barra lateral se puede contraer al riel de iconos (el mismo de la tablet). Se recuerda en este navegador.
+  const [mini, setMiniState] = useState(() => ld('mf_nav_mini', false))
+  const setMini = v => { setMiniState(v); sv('mf_nav_mini', v) }
+  const miniRef = useRef(mini)
+  miniRef.current = mini
 
   // indicador deslizante (solo se ve en la barra lateral de escritorio)
   useLayoutEffect(() => {
@@ -30,12 +36,13 @@ export default function Nav({ active, onChange, onAdd, addLabel, balance, brandS
     window.addEventListener('resize', place)
     document.fonts?.ready.then(place)
     return () => window.removeEventListener('resize', place)
-  }, [active])
+  }, [active, mini])
 
-  // Atajos de teclado en escritorio: 1–5 cambian de sección (igual que Mi semestre)
+  // Atajos de teclado en escritorio: 1–5 cambian de sección (igual que Mi semestre); [ contrae o abre la barra
   useEffect(() => {
     const onKey = e => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.target?.closest?.('input, textarea, select, [contenteditable], dialog[open]')) return
+      if (e.key === '[' && matchMedia('(min-width:1080px)').matches) return setMini(!miniRef.current)
       const t = TABS[Number(e.key) - 1]
       if (t) onChange(t.id)
     }
@@ -44,13 +51,18 @@ export default function Nav({ active, onChange, onAdd, addLabel, balance, brandS
   }, [onChange])
 
   return (
-    <nav className="nav" ref={ref} aria-label="Principal">
-      <div className="nav-brand"><Brand share={brandShare} /><span><b>Mis Finanzas</b><small>Dinero y tarjeta</small></span></div>
+    <nav className={`nav ${mini ? 'mini' : ''}`} ref={ref} aria-label="Principal">
+      <div className="nav-brand"><Brand share={brandShare} /><span><b>Mis Finanzas</b><small>Dinero y tarjeta</small></span>
+        <button type="button" className="icon-btn nav-fold" onClick={() => setMini(!mini)} aria-expanded={!mini}
+          aria-label={mini ? 'Expandir el menú' : 'Contraer el menú'} title={`${mini ? 'Expandir' : 'Contraer'} el menú  [`}>
+          {mini ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
+        </button>
+      </div>
       <div className="nav-add">
         <button className="btn-add" onClick={onAdd} aria-label={addLabel} title={addLabel}><Plus aria-hidden="true" /><span className="nav-add-label" aria-hidden="true">{addLabel}</span></button>
       </div>
       {TABS.map(({ id, label, Icon }, i) => (
-        <button key={id} className={`nav-item ${id === 'ajustes' ? 'only-wide' : ''}`}
+        <button key={id} className={`nav-item ${id === 'ajustes' ? 'only-wide' : ''}`} title={mini ? `${label}  ${i + 1}` : undefined}
           aria-current={active === id ? 'page' : undefined}
           onClick={() => (active === id ? window.scrollTo({ top: 0, behavior: 'smooth' }) : onChange(id))}>
           <span className="nav-ico"><Icon aria-hidden="true" /></span>

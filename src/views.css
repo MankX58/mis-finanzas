@@ -460,3 +460,6 @@ button.accrow:hover{border-color:var(--line-2)}
 .acc-tag .dot{width:7px;height:7px;border-radius:50%}
 .transfer-ico{background:var(--ink-2);color:var(--text-2)}
 .transfer-arrow{width:12px;height:12px;color:var(--muted)}
+/* «Te deben» con más de 4 personas: las demás entran escalonadas al tocar «Ver todo» */
+.person-more{animation:rise .4s var(--ease) both;animation-delay:calc(var(--i,0) * 40ms)}
+
