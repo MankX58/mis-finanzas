@@ -1,7 +1,7 @@
-import { useState } from 'react'
-import { CircleAlert, Trash2, Users, ArrowRight, ArrowDownRight, ArrowUpRight, ArrowLeftRight, CalendarDays, Minus, Pencil, Plus } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { CircleAlert, Trash2, Users, ArrowRight, ArrowDownRight, ArrowUpRight, ArrowLeftRight, CalendarDays, Download, Minus, Pencil, Plus } from 'lucide-react'
 import { Sheet, MoneyInput, Seg } from './ui'
-import { SWATCHES, CARD_COLORS, ACCOUNT_COLORS, fmt, today, addDays, cycleOf, payDateOf, dayShort, relDays, diffDays, personKey, debtStatus, goalPlan } from '../finance'
+import { SWATCHES, CARD_COLORS, ACCOUNT_COLORS, fmt, today, addDays, cycleOf, payDateOf, dayShort, relDays, diffDays, personKey, debtStatus, goalPlan, thisMonth, shiftMonth } from '../finance'
 
 const Err = ({ children }) => children ? <p className="err" role="alert"><CircleAlert size={15} />{children}</p> : null
 
@@ -369,7 +369,7 @@ function CardTxForm({ tx, card, cats, people, onClose, onSave, onDelete }) {
   )
 }
 
-// Las hojas de metas y deudas tienen dos caras: la acción del día (apartar, abonar) y, con «Editar», el formulario.
+// Las hojas de metas, deudas y exportar tienen dos caras: la acción del día (apartar, abonar) y, con «Editar», el formulario.
 const Quick = ({ items, value, onPick }) => items.length > 0 && (
   <div className="chips" style={{ marginTop: 2 }}>
     {items.map(q => <button key={q.label} type="button" className="chip" aria-pressed={value === q.v} onClick={() => onPick(q.v)}>{q.label}<span className="num muted">{fmt(q.v)}</span></button>)}
@@ -542,3 +542,70 @@ function DebtForm({ debt, tx, accounts, onClose, onSave, onDelete }) {
   )
 }
 
+// ─── EXPORTAR A EXCEL ────────────────────────────────────────────────────────
+const endOf = ym => addDays(shiftMonth(ym, 1) + '-01', -1)
+const RANGES = [
+  { id: 'mes', label: 'Este mes', of: m => [m + '-01', endOf(m)] },
+  { id: 'pasado', label: 'Mes pasado', of: m => [shiftMonth(m, -1) + '-01', endOf(shiftMonth(m, -1))] },
+  { id: '3m', label: 'Últimos 3 meses', of: m => [shiftMonth(m, -2) + '-01', endOf(m)] },
+  { id: 'año', label: 'Este año', of: m => [m.slice(0, 4) + '-01-01', m.slice(0, 4) + '-12-31'] },
+  { id: 'todo', label: 'Todo' },
+  { id: 'elegir', label: 'Elegir fechas', Icon: CalendarDays },
+]
+const year = iso => iso.slice(0, 4)
+const rangeLabel = (a, b) => year(a) === year(b) ? `del ${dayShort(a)} al ${dayShort(b)} de ${year(b)}` : `del ${dayShort(a)} de ${year(a)} al ${dayShort(b)} de ${year(b)}`
+
+export function ExportSheet({ open, onClose, ...data }) {
+  return <Sheet open={open} onClose={onClose} title="Exportar a Excel"><ExportForm {...data} onClose={onClose} /></Sheet>
+}
+function ExportForm({ tx, transfers, cardTx, accounts, getCat, onClose }) {
+  const m = thisMonth()
+  const span = useMemo(() => {                           // primera y última fecha con algo anotado
+    let a = '', b = ''
+    for (const t of [...tx, ...transfers, ...cardTx]) { if (!a || t.date < a) a = t.date; if (t.date > b) b = t.date }
+    return [a || today(), b > today() ? b : today()]
+  }, [tx, transfers, cardTx])
+  const [pick, setPick] = useState('mes')
+  const [from, setFrom] = useState(m + '-01')
+  const [to, setTo] = useState(today())
+  const [busy, setBusy] = useState(false)
+  const R = RANGES.find(r => r.id === pick)
+  const [a, b] = pick === 'elegir' ? [from, to] : R.of ? R.of(m) : span
+  const inR = t => t.date >= a && t.date <= b
+  const n = { tx: tx.filter(inR).length, mv: transfers.filter(inR).length, card: cardTx.filter(inR).length }
+  const bad = !a || !b || a > b
+  const empty = !bad && !n.tx && !n.mv && !n.card
+  const what = [n.tx && `${n.tx} movimiento${n.tx !== 1 ? 's' : ''}`, n.mv && `${n.mv} entre cuentas`, n.card && `${n.card} compra${n.card !== 1 ? 's' : ''} con tarjeta`].filter(Boolean)
+  const go = async () => {
+    setBusy(true)
+    try {
+      const { downloadExport } = await import('../export')   // se baja solo al exportar: no pesa en el arranque
+      downloadExport({ tx, transfers, cardTx, accounts, getCat, from: a, to: b, label: rangeLabel(a, b) })
+      onClose()
+    } finally { setBusy(false) }
+  }
+  return (
+    <>
+      <div className="field"><span className="lbl" id="ex-l">¿De qué fechas?</span>
+        <div className="catpick" role="group" aria-labelledby="ex-l">
+          {RANGES.map(r => <button key={r.id} type="button" className="chip" aria-pressed={pick === r.id} onClick={() => setPick(r.id)}>{r.Icon && <r.Icon aria-hidden="true" />}{r.label}</button>)}
+        </div>
+      </div>
+      {pick === 'elegir' && (
+        <div className="field-row">
+          <div className="field"><label htmlFor="ex-from">Desde</label><input id="ex-from" className="input" type="date" value={from} max={to || undefined} onChange={e => setFrom(e.target.value)} /></div>
+          <div className="field"><label htmlFor="ex-to">Hasta</label><input id="ex-to" className="input" type="date" value={to} min={from || undefined} onChange={e => setTo(e.target.value)} /></div>
+        </div>
+      )}
+      <p className="hint" aria-live="polite">
+        {bad ? 'La fecha de inicio va antes que la final.'
+          : empty ? <>No hay nada anotado {rangeLabel(a, b)}.</>
+          : <>{rangeLabel(a, b).replace(/^d/, 'D')}: <b>{what.length > 1 ? what.slice(0, -1).join(', ') + ' y ' + what.at(-1) : what[0]}</b>. Sale un archivo de Excel con un resumen y una hoja para cada cosa; también abre en Google Sheets.</>}
+      </p>
+      <div className="actions">
+        <button type="button" className="btn btn-ghost" onClick={onClose}>Cancelar</button>
+        <button type="button" className="btn btn-brass" onClick={go} disabled={bad || empty || busy}><Download aria-hidden="true" />Descargar Excel</button>
+      </div>
+    </>
+  )
+}

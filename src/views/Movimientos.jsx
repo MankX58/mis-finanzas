@@ -1,14 +1,16 @@
 import { startTransition, useEffect, useMemo, useRef, useState } from 'react'
-import { Search, ReceiptText, X, Wallet, SlidersHorizontal, ArrowDownRight, ArrowUpRight } from 'lucide-react'
+import { Search, ReceiptText, X, Wallet, SlidersHorizontal, ArrowDownRight, ArrowUpRight, Download } from 'lucide-react'
 import MonthHead, { MonthSwitch } from '../components/MonthHead'
 import TxRow, { TransferRow } from '../components/TxRow'
 import { Empty, Seg, Sheet } from '../components/ui'
+import { ExportSheet } from '../components/Sheets'
 import { fmt, fmtSigned, dayLabel, monthTitle, thisMonth } from '../finance'
 
 const PAGE = 40, ANIM = 12
 
-export default function Movimientos({ tx, transfers = [], accounts = [], balances = {}, cats, getCat, filters, setFilters, onEdit, onEditTransfer, onDelete, onSettle, onAdd }) {
+export default function Movimientos({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, cats, getCat, filters, setFilters, onEdit, onEditTransfer, onDelete, onSettle, onAdd }) {
   const [sheet, setSheet] = useState(false)
+  const [exporting, setExporting] = useState(false)
   const { q, type, cat, month, acc = '' } = filters
   const set = patch => setFilters(f => ({ ...f, ...patch }))
   const options = type ? cats[type] || [] : [...(cats.income || []), ...(cats.expense || [])]
@@ -107,6 +109,9 @@ export default function Movimientos({ tx, transfers = [], accounts = [], balance
         <button className="btn btn-ghost" onClick={() => setSheet(true)} aria-haspopup="dialog">
           <SlidersHorizontal aria-hidden="true" />Filtros{active.length > 0 && <><span className="badge" aria-hidden="true">{active.length}</span><span className="sr">, {active.length} activos</span></>}
         </button>
+        <button className="btn btn-ghost" onClick={() => setExporting(true)} aria-haspopup="dialog" aria-label="Exportar a Excel" title="Exportar a Excel">
+          <Download aria-hidden="true" /><span className="hide-m">Exportar</span>
+        </button>
       </div>
 
       {active.length > 0 && (
@@ -174,6 +179,7 @@ export default function Movimientos({ tx, transfers = [], accounts = [], balance
           <button type="button" className="btn btn-brass" onClick={() => setSheet(false)}>Ver {list.length} movimiento{list.length !== 1 ? 's' : ''}</button>
         </div>
       </Sheet>
+      <ExportSheet open={exporting} onClose={() => setExporting(false)} tx={tx} transfers={transfers} cardTx={cardTx} accounts={accounts} getCat={getCat} />
     </div>
   )
 }

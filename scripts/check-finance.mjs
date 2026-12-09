@@ -140,9 +140,9 @@ console.log('check-finance: global ok')
 }
 console.log('check-finance: me deben ok')
 
-// ─── deudas propias y metas ────────────────────────────────────────
+// ─── deudas propias, metas y exportar ────────────────────────────────────────
 {
-  const { monthTotals, accountBalances, dailyExpenses, debtStatus, goalPlan } = await import('../src/finance.js')
+  const { monthTotals, accountBalances, dailyExpenses, debtStatus, goalPlan, exportRows } = await import('../src/finance.js')
   const tx = [
     { id: '1', type: 'income', amount: 1000, date: '2026-11-01', category: 'salary', account: 'bank' },
     { id: '2', type: 'income', amount: 500, date: '2026-11-02', category: 'deuda', debt: 'd1', account: 'bank' },   // te prestaron
@@ -155,6 +155,11 @@ console.log('check-finance: me deben ok')
   assert.equal(nov.byCat.deuda, undefined)
   assert.equal(dailyExpenses(tx, '2026-11')[4], 0)                // el abono no cuenta en el ritmo de gasto
   assert.equal(accountBalances([{ id: 'bank', initial: 0 }], tx).bank, 1200)   // pero sí mueve la cuenta
+  // la columna Monto del archivo suma lo mismo que el balance del mes
+  const rows = exportRows(tx, '2026-11-01', '2026-11-30', t => t.category, a => a || '')
+  assert.equal(rows.reduce((a, r) => a + r[6], 0), nov.bal)
+  assert.deepEqual(rows.map(r => r[1]), ['Ingreso', 'Préstamo recibido', 'Abono a deuda', 'Gasto', 'Pagaste por otra persona', 'Te devolvieron'])
+  assert.equal(exportRows(tx, '2026-11-06', '2026-11-06', t => '', a => '').length, 1)   // fechas incluidas
 
   // deuda: lo que falta, próxima cuota y cuotas que quedan
   const d = { id: 'd1', name: 'Moto', amount: 1000, quota: 200, day: 15, date: '2026-10-01' }
@@ -178,4 +183,4 @@ console.log('check-finance: me deben ok')
   assert.equal(goalPlan(g, '2027-04-02').late, true)
   assert.deepEqual(goalPlan({ id: 'g2', name: 'Colchón', saved: 50, date: '2026-12-01' }), { left: null, done: false, perMonth: null, expected: null, late: false })
 }
-console.log('check-finance: deudas y metas ok')
+console.log('check-finance: deudas, metas y exportar ok')

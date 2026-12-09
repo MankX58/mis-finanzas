@@ -268,3 +268,16 @@ export function goalPlan(g, t = today()) {
   return { left, done, perMonth, expected, late: timed && t > g.by }
 }
 
+/** Filas para exportar entre dos fechas (incluidas): [fecha, tipo, categoría, descripción, cuenta, persona, monto con signo].
+ *  Lo que te devolvió otra persona va en su propia fila el día que te pagó: así la columna Monto suma el balance del periodo. */
+export function exportRows(tx, from, to, catName, accName) {
+  const inR = d => d >= from && d <= to
+  const rows = []
+  for (const t of tx) {
+    const inc = t.type === 'income'
+    if (inR(t.date)) rows.push([t.date, t.debt ? (inc ? 'Préstamo recibido' : 'Abono a deuda') : inc ? 'Ingreso' : t.who ? 'Pagaste por otra persona' : 'Gasto',
+      catName(t), t.note || '', accName(t.account), t.who || '', inc ? t.amount : -t.amount])
+    if (t.who && t.settled && inR(t.settledOn || t.date)) rows.push([t.settledOn || t.date, 'Te devolvieron', catName(t), t.note || '', accName(t.account), t.who, t.amount])
+  }
+  return rows.sort((a, b) => a[0].localeCompare(b[0]))
+}
