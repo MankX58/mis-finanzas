@@ -144,6 +144,7 @@
 .resultbar{display:flex;align-items:center;gap:6px 12px;font-size:.92rem;color:var(--text-2);margin:4px 0 18px;flex-wrap:wrap}
 .chip-x svg{width:16px;height:16px;margin-right:-4px;opacity:.8}
 .daygroup{margin-bottom:22px}
+.list-more{display:flex;margin:0 auto 22px}
 .daygroup h3{display:flex;align-items:center;gap:12px;font-size:.92rem;margin-bottom:10px}
 .daygroup h3 span{font-weight:650}
 .daygroup h3 span::first-letter{text-transform:uppercase}

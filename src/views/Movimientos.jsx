@@ -1,9 +1,11 @@
-import { useMemo, useState } from 'react'
+import { startTransition, useEffect, useMemo, useRef, useState } from 'react'
 import { Search, ReceiptText, X, Wallet, SlidersHorizontal, ArrowDownRight, ArrowUpRight } from 'lucide-react'
 import MonthHead, { MonthSwitch } from '../components/MonthHead'
 import TxRow, { TransferRow } from '../components/TxRow'
 import { Empty, Seg, Sheet } from '../components/ui'
 import { fmt, fmtSigned, dayLabel, monthTitle, thisMonth } from '../finance'
+
+const PAGE = 40, ANIM = 12
 
 export default function Movimientos({ tx, transfers = [], accounts = [], balances = {}, cats, getCat, filters, setFilters, onEdit, onEditTransfer, onDelete, onAdd }) {
   const [sheet, setSheet] = useState(false)
@@ -42,6 +44,22 @@ export default function Movimientos({ tx, transfers = [], accounts = [], balance
     }
     return g
   }, [list])
+
+  // Se dibuja por partes: con miles de movimientos, pintar todo de una vez tardaba 20 s en un celular lento.
+  // Llegan más filas al acercarse al final (o con el botón); los filtros vuelven a empezar arriba.
+  const [limit, setLimit] = useState(PAGE)
+  useEffect(() => setLimit(PAGE), [q, type, cat, month, acc])
+  const shown = useMemo(() => { let n = 0; return groups.filter(g => (n += g.items.length) - g.items.length < limit) }, [groups, limit])
+  const left = list.length - shown.reduce((a, g) => a + g.items.length, 0)
+  const moreRef = useRef(null)
+  const more = () => startTransition(() => setLimit(l => l + PAGE))   // en pedacitos: no traba el scroll
+  useEffect(() => {
+    if (!left) return
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && more(), { rootMargin: '1200px 0px' })
+    io.observe(moreRef.current)
+    return () => io.disconnect()
+  }, [left, shown.length])
+  let row = 0   // solo las primeras filas entran con animación
 
   const txs = list.filter(x => x.kind === 'tx').map(x => x.t)
   const inc = txs.filter(t => t.type === 'income').reduce((a, t) => a + t.amount, 0)
@@ -115,20 +133,21 @@ export default function Movimientos({ tx, transfers = [], accounts = [], balance
           {filtered ? 'Prueba con otra palabra o quita los filtros.' : 'Cada gasto o ingreso que anotes aparece aquí, agrupado por día.'}
         </Empty></div>
       ) : (
-        groups.map((g, gi) => {
+        shown.map((g, gi) => {
           const dayTotal = g.items.reduce((a, { kind, t }) => a + (kind === 'move' ? 0 : t.type === 'income' ? t.amount : -t.amount), 0)
           return (
             <section key={g.date} className="daygroup" aria-label={dayLabel(g.date)}>
               <h3 className="rise" style={{ '--i': Math.min(gi, 6) * .4 }}><span>{dayLabel(g.date)}</span><i aria-hidden="true" />{g.items.some(x => x.kind === 'tx') && <em className={`num ${dayTotal >= 0 ? 'pos' : ''}`}>{dayTotal >= 0 ? '+' : '−'}{fmt(dayTotal)}</em>}</h3>
               <div className="txlist">
                 {g.items.map(({ kind, t }, i) => kind === 'move'
-                  ? <TransferRow key={'m' + t.id} i={gi + i} t={t} from={accOf(t.from)} to={accOf(t.to)} onEdit={onEditTransfer} />
-                  : <TxRow key={t.id} i={gi + i} tx={t} cat={getCat(t.type, t.category)} account={hasAcc ? accOf(t.account) : null} onEdit={onEdit} onDelete={onDelete} />)}
+                  ? <TransferRow key={'m' + t.id} i={gi + i} anim={row++ < ANIM} t={t} from={accOf(t.from)} to={accOf(t.to)} onEdit={onEditTransfer} />
+                  : <TxRow key={t.id} i={gi + i} anim={row++ < ANIM} tx={t} cat={getCat(t.type, t.category)} account={hasAcc ? accOf(t.account) : null} onEdit={onEdit} onDelete={onDelete} />)}
               </div>
             </section>
           )
         })
       )}
+      {left > 0 && <button ref={moreRef} className="btn btn-ghost list-more" onClick={more}>Ver más movimientos ({left})</button>}
 
       <Sheet open={sheet} onClose={() => setSheet(false)} title="Filtrar movimientos">
         <div className="field"><span className="lbl">¿Qué quieres ver?</span>
