@@ -391,8 +391,8 @@ dialog.sheet{
 }
 .sheet-in{padding:0 20px}
 dialog.sheet[open]{animation:sheetUp .45s var(--ease)}
-dialog.sheet::backdrop{background:rgba(5,6,8,.62);backdrop-filter:blur(4px);animation:fade .3s}
-@media (pointer:coarse){dialog.sheet::backdrop{backdrop-filter:none;background:rgba(5,6,8,.74)}}   /* en celulares y tablets el desenfoque de pantalla completa es de lo más caro para la GPU: fondo más oscuro en su lugar */
+dialog.sheet::backdrop{background:rgba(5,6,8,.74)}   /* sin desenfoque ni fundido: sin aceleración por GPU el desenfoque de pantalla completa
+   costaba ~70 ms por cuadro y trababa todo lo que se mueve en la hoja (la píldora, al elegir una opción). Fondo más oscuro en su lugar. */
 .sheet-top{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:8px 0 14px;touch-action:none;cursor:grab}
 .sheet .grab{grid-column:1/-1;width:44px;height:5px;border-radius:9px;background:var(--line-2);margin:0 auto 6px}
 .sheet h2{font-family:var(--sans);font-weight:600;font-size:1.4rem;letter-spacing:-.02em;line-height:1.2}
