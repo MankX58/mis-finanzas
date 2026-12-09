@@ -1,6 +1,6 @@
 // Chequeo de la lógica de ciclos de tarjeta. Ejecutar: node scripts/check-finance.mjs
 import assert from 'node:assert/strict'
-import { cycleOf, payDateOf, cycleStart, shiftCycle, cycleStatus, cardOverview, peopleSummary, peopleByCycle, setPersonCycleSettled, groupCycles } from '../src/finance.js'
+import { cycleOf, payDateOf, cycleStart, shiftCycle, cycleStatus, cardOverview, peopleSummary, peopleByCycle, setPersonCycleSettled, groupCycles, owedState } from '../src/finance.js'
 
 // una compra cae en el primer corte >= su fecha
 assert.equal(cycleOf('2026-11-15', 15), '2026-11-15')           // el día del corte aún cuenta
@@ -17,6 +17,21 @@ assert.equal(cycleStart('2026-03-31', 31), '2026-03-01')
 assert.equal(payDateOf('2026-11-15', 30), '2026-11-30')
 assert.equal(payDateOf('2026-11-25', 10), '2026-12-10')
 assert.equal(payDateOf('2026-12-25', 10), '2027-01-10')
+// corte 22 y pago 14: lo comprado hasta el 22 nov se paga el 14 dic (el pago cae en el mes siguiente)
+assert.equal(cycleOf('2026-11-21', 22), '2026-11-22')
+assert.equal(cycleOf('2026-11-23', 22), '2026-12-22')
+assert.equal(cycleStart('2026-11-22', 22), '2026-10-23')
+assert.equal(payDateOf('2026-11-22', 14), '2026-12-14')
+assert.equal(payDateOf('2026-12-22', 14), '2027-01-14')
+assert.equal(cycleStatus('2026-11-22', '2026-12-14', false, '2026-12-09'), 'due')
+assert.equal(cycleStatus('2026-11-22', '2026-12-14', false, '2026-12-15'), 'late')
+// lo que te deben: se archiva solo si ya pasó la fecha de pago y no queda nada pendiente
+assert.equal(owedState('2026-11-15', '2026-11-30', 5000, '2026-11-15'), 'open')
+assert.equal(owedState('2026-11-15', '2026-11-30', 5000, '2026-11-30'), 'due')
+assert.equal(owedState('2026-11-15', '2026-11-30', 5000, '2026-12-01'), 'late')
+assert.equal(owedState('2026-11-15', '2026-11-30', 0, '2026-12-01'), 'done')
+assert.equal(owedState('2026-11-22', '2026-12-14', 0, '2026-12-09'), 'done')   // ya cerró y te pagaron: se archiva sin esperar el 14
+assert.equal(owedState('2026-11-22', '2026-12-14', 0, '2026-11-22'), 'open')   // el día del corte aún está en curso
 // estados
 assert.equal(cycleStatus('2026-11-15', '2026-11-30', false, '2026-11-10'), 'open')
 assert.equal(cycleStatus('2026-11-15', '2026-11-30', false, '2026-11-20'), 'due')

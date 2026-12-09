@@ -135,6 +135,13 @@ export function cycleStatus(cut, payDate, paid, t = today()) {
   return t > payDate ? 'late' : 'due'
 }
 
+/** Lo que te deben en un corte: open (en curso) | due (cerrado, por cobrar) | late (pasó tu fecha de pago y aún deben) | done (cerrado y todo cobrado → se archiva). */
+export function owedState(cut, payDate, pending, t = today()) {
+  if (t <= cut) return 'open'
+  if (pending <= 0) return 'done'
+  return t > payDate ? 'late' : 'due'
+}
+
 /** Totales por ciclo: { [cut]: { cut, own, ext, items } } */
 export function groupCycles(cardTx, cutDay) {
   const map = {}

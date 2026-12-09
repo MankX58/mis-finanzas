@@ -1,13 +1,13 @@
-import { useMemo, useRef, useState } from 'react'
-import { ArrowDown, Check, ChevronLeft, ChevronRight, CreditCard, HandCoins, Pencil, Plus, Trash2, User, Users, Lock, Unlock, ShoppingBag, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Archive, ArchiveRestore, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, CreditCard, HandCoins, Pencil, Plus, SlidersHorizontal, Trash2, User, Users, Lock, Unlock, ShoppingBag, X } from 'lucide-react'
 import CreditCardFace from '../components/CreditCardFace'
-import { Empty, Money } from '../components/ui'
+import { Empty, Money, Seg, Sheet, Tabs } from '../components/ui'
 import { ChartPanel, Legend } from '../components/charts/kit'
 import Columns from '../components/charts/Columns'
 import CycleStrip from '../components/charts/CycleStrip'
 import {
-  fmt, hexAlpha, cardOverview, cycleStart, payDateOf, shiftCycle, cycleStatus, peopleByCycle, peopleSummary, personKey,
-  dayShort, relDays, diffDays, today, monthShort, dayLabel,
+  fmt, hexAlpha, cardOverview, cycleStart, payDateOf, shiftCycle, cycleStatus, peopleByCycle, peopleSummary, personKey, owedState,
+  dayShort, relDays, diffDays, today, monthShort, dayLabel, ld, sv,
 } from '../finance'
 
 const STATUS = {
@@ -17,24 +17,56 @@ const STATUS = {
   paid: { cls: 'good', text: () => 'Pagado' },
 }
 
-export default function Tarjeta({ card, cardTx, cardPaid, getCat, onSetup, onAdd, onEdit, onDelete, onToggleSettled, onSettlePerson, onTogglePaid }) {
+// Encabezado de cada corte en «Me deben»
+const OWED = {
+  open: c => `En curso · cierra ${relDays(diffDays(today(), c.cut))}`,
+  due:  c => `Cerró · cóbrales antes del ${dayShort(c.pay)}`,
+  late: c => `Venció el ${dayShort(c.pay)} · aún te deben`,
+  done: () => 'Todo cobrado',
+}
+const names = list => list.length <= 2 ? list.join(' y ') : `${list.slice(0, 2).join(', ')} y ${list.length - 2} más`
+
+export default function Tarjeta({ card, cardTx, cardPaid, owedArchived = {}, onArchiveCut, onAutoArchived, getCat, onSetup, onAdd, onEdit, onDelete, onToggleSettled, onSettlePerson, onTogglePaid }) {
   const [sel, setSel] = useState(null)
+  const [view, setView] = useState('compras')      // compras | deben | graficas
   const [filter, setFilter] = useState('all')       // all | own | ext | <personKey>
   const [catF, setCatF] = useState('')              // '' = todas las categorías
   const [openP, setOpenP] = useState(null)
-  const purchaseSectionRef = useRef(null)
+  // «Me deben»: qué cortes se ven desplegados y si se archivan solos los ya cobrados (se guarda en este dispositivo)
+  const [prefs, setPrefsState] = useState(() => ({ open: 'last', archive: true, ...ld('mf_deben_prefs', {}) }))
+  const setPrefs = p => { setPrefsState(prev => { const n = { ...prev, ...p }; sv('mf_deben_prefs', n); return n }); setToggled({}); prevAuto.current = null }
+  const [toggled, setToggled] = useState({})        // cortes abiertos o cerrados a mano: { [cut]: bool }
+  const [showArchived, setShowArchived] = useState(false)
+  const [optsOpen, setOptsOpen] = useState(false)
+  const tabsRef = useRef(null)
 
   const co = useMemo(() => card && cardOverview(card, cardTx, cardPaid), [card, cardTx, cardPaid])
   const owedCycles = useMemo(() => card ? peopleByCycle(cardTx, card.cutDay) : [], [card, cardTx])
   const received = owedCycles.reduce((a, c) => a + c.settled, 0)
+  const owedTotal = owedCycles.reduce((a, c) => a + c.pending, 0)
+
+  // Del más reciente al más viejo. Un corte cerrado se archiva solo cuando ya te pagaron todo,
+  // o a mano (owedArchived[cut]: true archiva, false lo deja a la vista). El corte en curso nunca se archiva.
+  const owed = card ? owedCycles.map(c => { const p = payDateOf(c.cut, card.payDay); return { ...c, pay: p, state: owedState(c.cut, p, c.pending) } }) : []
+  const isArchived = c => c.state !== 'open' && (owedArchived[c.cut] ?? (prefs.archive && c.state === 'done'))
+  const archived = owed.filter(isArchived)
+  const shown = owed.filter(c => !isArchived(c))
+  // Aviso con «Deshacer» cuando un corte se archiva solo (p. ej. al marcar el último pago)
+  const autoKey = owed.filter(c => isArchived(c) && owedArchived[c.cut] === undefined).map(c => c.cut).join()
+  const prevAuto = useRef(null)
+  useEffect(() => {
+    const now = autoKey ? autoKey.split(',') : []
+    if (prevAuto.current) now.filter(k => !prevAuto.current.includes(k)).forEach(k => onAutoArchived?.(k))
+    prevAuto.current = now
+  }, [autoKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!card) {
     return (
       <div className="view tarjeta-view">
-        <header className="pagehead rise"><div><h1>Tarjeta</h1><p>Tus ciclos de corte y pago, lo tuyo y lo ajeno.</p></div></header>
+        <header className="pagehead rise"><div><h1>Tarjeta</h1><p>Cuánto pagas tú, cuánto es de otros y cuándo vence.</p></div></header>
         <div className="panel rise" style={{ '--i': 1 }}>
-          <Empty Icon={CreditCard} title="Configura tu tarjeta de crédito" action={<button className="btn btn-brass" onClick={onSetup}>Configurar tarjeta</button>}>
-            Dime tu día de corte y de pago. Cada compra caerá en su ciclo y sabrás cuánto pagas tú y cuánto es de otras personas.
+          <Empty Icon={CreditCard} title="Configura tu tarjeta de crédito" action={<button className="btn btn-brass" onClick={onSetup}>Configurar mi tarjeta</button>}>
+            Solo necesito tu día de corte y tu día de pago. Cada compra caerá en su ciclo y sabrás cuánto pagas tú y cuánto es de otras personas.
           </Empty>
         </div>
       </div>
@@ -68,39 +100,29 @@ export default function Tarjeta({ card, cardTx, cardPaid, getCat, onSetup, onAdd
   const listTotal = list.reduce((a, t) => a + t.amount, 0)
   const filtered = filter !== 'all' || !!catF
   const usedPct = card.limit > 0 ? Math.min(co.usedTotal / card.limit, 1) : 0
+  const lastOwed = shown.find(c => c.state !== 'late') || shown[0]
+  const isOpen = c => toggled[c.cut] ?? (prefs.open === 'all' || (prefs.open === 'last' && c === lastOwed))
+
   const viewCyclePurchases = key => {
     setSel(key)
     setFilter('all')
     setCatF('')
+    setView('compras')
     const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    purchaseSectionRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
+    tabsRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
   }
 
   return (
     <div className="view tarjeta-view">
       <header className="pagehead rise">
-        <div><h1>Tarjeta</h1><p>Lo que pagas tú, lo que es de otros y cuándo vence cada ciclo.</p></div>
+        <div><h1>Tarjeta</h1><p>Cuánto pagas tú, cuánto es de otros y cuándo vence.</p></div>
         <span className="spacer" />
-        <button className="btn btn-brass" onClick={() => onAdd()}><Plus />Compra con tarjeta</button>
+        <button className="btn btn-brass hide-m" onClick={() => onAdd()}><Plus aria-hidden="true" />Registrar compra</button>
       </header>
 
-      <div className="grid g12">
-        <div className="rise" style={{ '--i': 1 }}>
-          <CreditCardFace card={card} onEdit={onSetup} />
-          <div className="panel debt">
-            <span className="muted">Deuda tuya en total</span>
-            <b className="display num"><Money value={co.debt} /></b>
-            <small className="muted">Todos los ciclos sin pagar, sin contar lo ajeno.</small>
-            {card.limit > 0 && (
-              <div className="limit">
-                <div className="bar"><b style={{ width: `${usedPct * 100}%`, background: usedPct > .85 ? 'var(--expense)' : 'var(--brass)' }} /></div>
-                <small className="muted num">{fmt(co.usedTotal)} usado de {fmt(card.limit)} · disponible {fmt(Math.max(card.limit - co.usedTotal, 0))}</small>
-              </div>
-            )}
-          </div>
-        </div>
-
-        <section className="panel rise cyclepanel" style={{ '--i': 2 }}>
+      <div className="card-top">
+        {/* Lo principal: cuánto pagas tú en este ciclo */}
+        <section className="panel rise cyclepanel" style={{ '--i': 1 }} aria-label="Ciclo de la tarjeta">
           <div className="cyclehead">
             <button className="icon-btn" disabled={cut <= earliest} onClick={() => setSel(shiftCycle(cut, -1, card.cutDay))} aria-label="Ciclo anterior"><ChevronLeft /></button>
             <div>
@@ -112,179 +134,240 @@ export default function Tarjeta({ card, cardTx, cardPaid, getCat, onSetup, onAdd
           </div>
 
           <div className="paynow">
-            <span className="muted">Pagas tú este ciclo</span>
+            <span>Pagas tú este ciclo</span>
             <b className="display num" key={cut}><Money value={cyc.own} /></b>
-          </div>
-
-          <div className="ledger">
-            <div className="lrow"><span className="lbl"><i className="sw" style={{ background: 'var(--own)' }} />Tuyo</span><i className="leader" /><span className="val num">{fmt(cyc.own)}</span></div>
-            <div className="lrow"><span className="lbl"><i className="sw" style={{ background: 'var(--ext)' }} />De otras personas</span><i className="leader" /><span className="val num" style={{ color: 'var(--ext)' }}>{fmt(cyc.ext)}</span></div>
-            <div className="lrow total"><span className="lbl">El banco te cobra</span><i className="leader" /><span className="val num">{fmt(cyc.own + cyc.ext)}</span></div>
+            {cyc.ext > 0 && <small className="muted">El banco te cobra {fmt(cyc.own + cyc.ext)}: {fmt(cyc.ext)} son de otras personas.</small>}
           </div>
 
           {status !== 'open' || cyc.own > 0 ? (
-            <button className={`btn ${paid ? 'btn-ghost' : 'btn-brass'}`} style={{ marginTop: 18, width: '100%' }} onClick={() => onTogglePaid(cut)}>
-              {paid ? <><Unlock />Reabrir ciclo</> : <><Lock />Marcar ciclo como pagado</>}
+            <button className={`btn ${paid ? 'btn-ghost' : 'btn-brass'}`} style={{ width: '100%' }} onClick={() => onTogglePaid(cut)}>
+              {paid ? <><Unlock aria-hidden="true" />Reabrir ciclo</> : <><Lock aria-hidden="true" />Ya pagué este ciclo</>}
             </button>
           ) : null}
+
+          <details className="disclose">
+            <summary>Ver detalle del ciclo<ChevronDown aria-hidden="true" /></summary>
+            <div className="disclose-body">
+              <div className="ledger">
+                <div className="lrow"><span className="lbl"><i className="sw" style={{ background: 'var(--own)' }} />Tuyo</span><i className="leader" /><span className="val num">{fmt(cyc.own)}</span></div>
+                <div className="lrow"><span className="lbl"><i className="sw" style={{ background: 'var(--ext)' }} />De otras personas</span><i className="leader" /><span className="val num" style={{ color: 'var(--ext)' }}>{fmt(cyc.ext)}</span></div>
+                <div className="lrow total"><span className="lbl">El banco te cobra</span><i className="leader" /><span className="val num">{fmt(cyc.own + cyc.ext)}</span></div>
+              </div>
+            </div>
+          </details>
         </section>
+
+        <div className="card-aside rise" style={{ '--i': 2 }}>
+          <CreditCardFace card={card} onEdit={onSetup} />
+          <div className="panel debt">
+            <span className="muted">Deuda tuya en total</span>
+            <b className="display num"><Money value={co.debt} /></b>
+            <small className="muted">Todos los ciclos sin pagar, sin contar lo de otras personas.</small>
+            {card.limit > 0 && (
+              <div className="limit">
+                <div className="bar" role="progressbar" aria-label="Cupo usado" aria-valuenow={Math.round(usedPct * 100)} aria-valuemin="0" aria-valuemax="100"><b style={{ width: `${usedPct * 100}%`, background: usedPct > .85 ? 'var(--expense)' : 'var(--brass)' }} /></div>
+                <small className="muted num">Disponible {fmt(Math.max(card.limit - co.usedTotal, 0))} de {fmt(card.limit)}</small>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
 
-      <div className="grid g2">
-        <ChartPanel className="rise" style={{ '--i': 3 }} title="Pulso del ciclo" sub="Gasto por día hasta tu fecha de pago"
-          table={{ head: ['Día', 'Tuyo', 'Ajeno'], rows: Object.keys(byDay).sort().map(d => [dayShort(d), fmt(byDay[d].own), fmt(byDay[d].ext)]) }}>
-          <CycleStrip start={start} cut={cut} pay={pay} byDay={byDay} />
-          <Legend items={[{ label: 'Tuyo', color: 'var(--own)' }, { label: 'Ajeno', color: 'var(--ext)' }]} />
-        </ChartPanel>
-
-        <ChartPanel className="rise" style={{ '--i': 4 }} title="Mes a mes" sub="Cada columna es un ciclo · toca para abrirlo"
-          table={{ head: ['Ciclo (corte)', 'Tuyo', 'Ajeno', 'Pago'], rows: history.map(h => [dayShort(h.key), fmt(h.values[0]), fmt(h.values[1]), dayShort(h.pay)]) }}>
-          <Columns data={history} series={[{ name: 'Tuyo', color: 'var(--own)' }, { name: 'Ajeno', color: 'var(--ext)' }]} mode="stack" selected={cut} onPick={setSel}
-            title={d => `Ciclo del ${dayShort(d.key)}`} />
-          <Legend items={[{ label: 'Tuyo', color: 'var(--own)' }, { label: 'Ajeno', color: 'var(--ext)' }]} />
-        </ChartPanel>
+      <div ref={tabsRef} className="tabs-anchor">
+        <Tabs label="Secciones de la tarjeta" value={view} onChange={setView} options={[
+          { value: 'compras', label: 'Compras' },
+          { value: 'deben', label: 'Me deben', badge: owedTotal > 0 ? <span className="badge ext-badge" aria-hidden="true">{owedCycles.reduce((n, c) => n + c.people.filter(p => p.pending > 0).length, 0)}</span> : null },
+          { value: 'graficas', label: 'Gráficas' },
+        ]} />
       </div>
 
-      {/* Personas */}
-      <section className="panel rise" style={{ '--i': 5, marginBottom: 16 }}>
-        <div className="panel-h">
-          <h3>Lo que te deben por ciclo</h3><p>Cuánto corresponde pagar en cada corte, separado por persona.</p>
-        </div>
-        {owedCycles.length === 0 ? (
-          <Empty Icon={Users} title="Nadie te debe nada">Al anotar una compra, activa «Es de otra persona» y aquí verás cuánto debe cada quien.</Empty>
-        ) : (
-          <div className="owed-cycles">
-            {owedCycles.map(c => (
-              <section className="owed-cycle" key={c.cut}>
-                <header className="owed-cycle-head">
-                  <div className="owed-cycle-title">
-                    <small>Ciclo de tarjeta</small>
-                    <h4>{dayShort(c.start)} al {dayShort(c.cut)}</h4>
-                    <span className="muted">Corte {dayShort(c.cut)} de {c.cut.slice(0, 4)}</span>
-                  </div>
-                  <div className="owed-cycle-total">
-                    <span>{c.pending > 0 ? 'Te deben en este ciclo' : 'Ciclo al día'}</span>
-                    <strong className="num">{fmt(c.pending)}</strong>
-                    {c.settled > 0 && <small>Ya pagado {fmt(c.settled)}</small>}
-                    <button className="btn btn-ghost btn-sm" onClick={() => viewCyclePurchases(c.cut)}><ArrowDown />Ver compras</button>
-                  </div>
-                </header>
-                <div className="people">
-                  {c.people.map(p => {
-                    const personId = `${c.cut}:${p.key}`
-                    const total = p.pending + p.settled
-                    const open = openP === personId
-                    return (
-                      <div key={p.key} className={`person ${open ? 'open' : ''}`}>
-                        <button className="person-top" onClick={() => setOpenP(open ? null : personId)} aria-expanded={open}>
-                          <span className="avatar" style={{ background: hexAlpha(p.color, .2), color: p.color, boxShadow: `inset 0 0 0 1.5px ${hexAlpha(p.color, .55)}` }}>{p.name.slice(0, 1).toUpperCase()}</span>
-                          <span className="person-info">
-                            <b>{p.name}</b>
-                            <span className="muted">{p.count} compra{p.count !== 1 ? 's' : ''} · {p.pending > 0 ? `debe ${fmt(p.pending)}` : 'al día'}{p.settled > 0 ? ` · pagó ${fmt(p.settled)}` : ''}</span>
-                            <span className="bar"><b style={{ width: `${total ? (p.settled / total) * 100 : 0}%`, background: p.color }} /></span>
-                          </span>
-                          <span className="person-amt num">{fmt(p.pending)}</span>
-                          <ChevronRight className="chev" />
-                        </button>
-                        {open && (
-                          <div className="person-body">
-                            {p.items.slice().sort((a, b) => b.date.localeCompare(a.date)).map((t, i) => (
-                              <div key={t.id} className="pitem" style={{ '--i': Math.min(i, 8) }}>
-                                <button className={`check ${t.settled ? 'on' : ''}`} onClick={() => onToggleSettled(t.id)} aria-pressed={!!t.settled} aria-label={t.settled ? 'Marcar como pendiente' : 'Marcar como pagado'}><Check /></button>
-                                <span className="pitem-info"><b>{t.note || getCat('expense', t.category).name}</b><small className="muted">{dayShort(t.date)}</small></span>
-                                <span className={`num ${t.settled ? 'muted done' : ''}`}>{fmt(t.amount)}</span>
-                                <button className="icon-btn" onClick={() => onEdit(t.id)} aria-label={`Editar el valor de ${t.note || 'la compra'}`} title="Editar valor"><Pencil /></button>
-                              </div>
-                            ))}
-                            <div className="person-actions">
-                              {p.pending > 0
-                                ? <button className="btn btn-ghost btn-sm" onClick={() => onSettlePerson(p.key, true, c.cut)}><HandCoins />{p.name} pagó este ciclo ({fmt(p.pending)})</button>
-                                : <button className="btn btn-ghost btn-sm" onClick={() => onSettlePerson(p.key, false, c.cut)}>Reabrir pagos de este ciclo</button>}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )
-                  })}
-                </div>
-              </section>
-            ))}
+      {view === 'compras' && (
+        <section className="panel" role="tabpanel" aria-label="Compras del ciclo">
+          <div className="panel-h">
+            <h3>Compras del {dayShort(start)} al {dayShort(cut)}</h3>
+            <span className="spacer" />
+            {filtered && list.length > 0 && <b className="num">{fmt(listTotal)}</b>}
+            {filtered && <button className="btn btn-ghost btn-sm" onClick={() => { setFilter('all'); setCatF('') }}><X aria-hidden="true" />Quitar filtros</button>}
+            <p>{filtered ? `${list.length} de ${cyc.items.length}` : cyc.items.length} compra{cyc.items.length !== 1 ? 's' : ''}</p>
           </div>
-        )}
-        {received > 0 && (
-          <div className="received-summary">
-            <HandCoins aria-hidden="true" />
-            <div><b>Total recibido hasta ahora</b><small className="muted">Suma de compras de otras personas que marcaste como pagadas. No descuenta gastos posteriores ni modifica tus cuentas.</small></div>
-            <strong className="num"><Money value={received} /></strong>
-          </div>
-        )}
-      </section>
-
-      {/* Compras del ciclo */}
-      <section className="panel rise" id="card-cycle-purchases" ref={purchaseSectionRef} style={{ '--i': 6 }}>
-        <div className="panel-h">
-          <h3>Compras de este ciclo</h3>
-          <span className="spacer" />
-          {filtered && list.length > 0 && <b className="num">{fmt(listTotal)}</b>}
-          {filtered && <button className="btn btn-ghost btn-sm" onClick={() => { setFilter('all'); setCatF('') }}><X />Limpiar</button>}
-          <p>{filtered ? `${list.length} de ${cyc.items.length}` : cyc.items.length} compra{cyc.items.length !== 1 ? 's' : ''}</p>
-        </div>
-        {cyc.items.length > 0 && (
-          <div className="chips" role="group" aria-label="Filtrar compras">
-            <button className="chip" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>Todas</button>
-            <button className="chip" aria-pressed={filter === 'own'} onClick={() => setFilter('own')}><i className="dot" style={{ background: 'var(--own)' }} />Mías</button>
-            {cyclePeople.length > 0 && <button className="chip" aria-pressed={filter === 'ext'} onClick={() => setFilter('ext')}><i className="dot" style={{ background: 'var(--ext)' }} />Ajenas</button>}
-            {cyclePeople.map(p => (
-              <button key={p.key} className="chip" aria-pressed={filter === p.key} onClick={() => setFilter(filter === p.key ? 'all' : p.key)}><User />{p.name}</button>
-            ))}
-          </div>
-        )}
-        {cycleCats.length > 1 && (
-          <div className="chips" role="group" aria-label="Filtrar por categoría">
-            <button className="chip" aria-pressed={!catF} onClick={() => setCatF('')}>Todas las categorías</button>
-            {cycleCats.map(c => (
-              <button key={c.id} className="chip" aria-pressed={catF === c.id} onClick={() => setCatF(catF === c.id ? '' : c.id)}>
-                <i className="dot" style={{ background: c.color }} />{c.name}
-              </button>
-            ))}
-          </div>
-        )}
-        {list.length === 0 ? (
-          <Empty Icon={ShoppingBag} title={cyc.items.length ? 'Nada con ese filtro' : 'Sin compras en este ciclo'}
-            action={!cyc.items.length && <button className="btn btn-brass" onClick={() => onAdd()}>Anotar una compra</button>}>
-            {cyc.items.length ? 'Cambia el filtro para ver otras compras.' : `Las compras entre el ${dayShort(start)} y el ${dayShort(cut)} aparecen aquí.`}
-          </Empty>
-        ) : (
-          <div className="txlist">
-            {list.map((t, i) => {
-              const cat = getCat('expense', t.category)
-              return (
-                <div key={t.id} className="txrow rise" style={{ '--i': Math.min(i, 8) * .5 }}>
-                  <button className="txrow-main" onClick={() => onEdit(t.id)} aria-label={`Editar ${t.note || cat.name}`}>
-                    <span className="txrow-ico" style={{ background: hexAlpha(cat.color, .16), color: cat.color }}><CreditCard /></span>
-                    <span className="txrow-info">
-                      <span className="txrow-name">{t.note || cat.name}</span>
-                      <span className="txrow-meta">
-                        <span className="tag" style={{ background: hexAlpha(cat.color, .14), color: cat.color }}>{cat.name}</span>
-                        {t.who
-                          ? <span className="tag" style={{ background: hexAlpha('#9085e9', .16), color: '#b3aaf2' }}><User />{t.who}{t.settled ? ' · pagó' : ' · debe'}</span>
-                          : <span className="tag" style={{ background: hexAlpha('#e8b04b', .14), color: 'var(--own)' }}>Mía</span>}
-                        <span className="muted">{dayLabel(t.date)}</span>
+          {cyc.items.length > 0 && (
+            <div className="chips" role="group" aria-label="Filtrar compras">
+              <button className="chip" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>Todas</button>
+              <button className="chip" aria-pressed={filter === 'own'} onClick={() => setFilter('own')}><i className="dot" style={{ background: 'var(--own)' }} aria-hidden="true" />Mías</button>
+              {cyclePeople.length > 0 && <button className="chip" aria-pressed={filter === 'ext'} onClick={() => setFilter('ext')}><i className="dot" style={{ background: 'var(--ext)' }} aria-hidden="true" />De otros</button>}
+              {cyclePeople.map(p => (
+                <button key={p.key} className="chip" aria-pressed={filter === p.key} onClick={() => setFilter(filter === p.key ? 'all' : p.key)}><User aria-hidden="true" />{p.name}</button>
+              ))}
+              {cycleCats.length > 1 && cycleCats.map(c => (
+                <button key={c.id} className="chip" aria-pressed={catF === c.id} onClick={() => setCatF(catF === c.id ? '' : c.id)}>
+                  <i className="dot" style={{ background: c.color }} aria-hidden="true" />{c.name}
+                </button>
+              ))}
+            </div>
+          )}
+          {list.length === 0 ? (
+            <Empty Icon={ShoppingBag} title={cyc.items.length ? 'Nada con ese filtro' : 'Sin compras en este ciclo'}
+              action={!cyc.items.length && <button className="btn btn-brass" onClick={() => onAdd()}>Registrar una compra</button>}>
+              {cyc.items.length ? 'Toca «Todas» para ver de nuevo todas las compras.' : `Las compras entre el ${dayShort(start)} y el ${dayShort(cut)} aparecen aquí.`}
+            </Empty>
+          ) : (
+            <div className="txlist">
+              {list.map((t, i) => {
+                const cat = getCat('expense', t.category)
+                const whose = t.who ? `${t.who} ${t.settled ? 'ya pagó' : 'te debe'}` : 'Mía'
+                return (
+                  <div key={t.id} className="txrow rise" style={{ '--i': Math.min(i, 8) * .5 }}>
+                    <button className="txrow-main" onClick={() => onEdit(t.id)} aria-label={`${t.note || cat.name}, ${fmt(t.amount)}, ${cat.name}, ${whose}, ${dayLabel(t.date)}. Editar`}>
+                      <span className="txrow-ico" style={{ background: hexAlpha(cat.color, .16), color: cat.color }} aria-hidden="true">{t.who ? <User /> : <CreditCard />}</span>
+                      <span className="txrow-info">
+                        <span className="txrow-name">{t.note || cat.name}</span>
+                        <span className="txrow-meta"><i className="dot" style={{ background: t.who ? 'var(--ext)' : 'var(--own)' }} aria-hidden="true" /><span>{whose} · {cat.name} · {dayLabel(t.date)}</span></span>
                       </span>
+                      <span className={`txrow-amt num ${t.who && t.settled ? 'muted done' : ''}`}>{fmt(t.amount)}</span>
+                    </button>
+                    <span className="txrow-act">
+                      {t.who && <button className={`icon-btn ${t.settled ? 'on' : ''}`} onClick={() => onToggleSettled(t.id)} aria-pressed={!!t.settled} title={t.settled ? 'Marcar como pendiente' : 'Marcar como pagado'} aria-label={`${t.who} pagó ${t.note || 'esta compra'}`}><Check /></button>}
+                      <button className="icon-btn hov" onClick={() => onEdit(t.id)} title="Editar" aria-label={`Editar ${t.note || cat.name}`}><Pencil /></button>
+                      <button className="icon-btn danger hov" onClick={() => onDelete(t.id)} title="Eliminar" aria-label={`Eliminar ${t.note || cat.name}`}><Trash2 /></button>
                     </span>
-                    <span className={`txrow-amt num ${t.who && t.settled ? 'muted done' : ''}`}>{fmt(t.amount)}</span>
-                  </button>
-                  <span className="txrow-act">
-                    {t.who && <button className={`icon-btn ${t.settled ? 'on' : ''}`} onClick={() => onToggleSettled(t.id)} title={t.settled ? 'Marcar como pendiente' : 'Marcar como pagado'} aria-label={t.settled ? 'Marcar como pendiente' : 'Marcar como pagado'}><Check /></button>}
-                    <button className="icon-btn hov" onClick={() => onEdit(t.id)} title="Editar" aria-label="Editar"><Pencil /></button>
-                    <button className="icon-btn danger hov" onClick={() => onDelete(t.id)} title="Eliminar" aria-label="Eliminar"><Trash2 /></button>
-                  </span>
-                </div>
-              )
-            })}
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
+      {view === 'deben' && (
+        <section className="panel" role="tabpanel" aria-label="Lo que te deben">
+          <div className="panel-h">
+            <h3>Lo que te deben</h3><span className="spacer" />{owedTotal > 0 && <b style={{ color: 'var(--ext)' }}><Money value={owedTotal} /></b>}
+            <button className="icon-btn panel-opts" onClick={() => setOptsOpen(true)} aria-label="Opciones de «Me deben»" title="Opciones"><SlidersHorizontal aria-hidden="true" /></button>
+            <p>Compras que hiciste para otras personas, por corte y por persona.</p>
           </div>
-        )}
-      </section>
+          {owedCycles.length === 0 ? (
+            <Empty Icon={Users} title="Nadie te debe nada">Cuando anotes una compra que es de otra persona, activa «Es de otra persona» y aquí verás cuánto debe cada quien.</Empty>
+          ) : (
+            <div className="owed-cycles">
+              {shown.length === 0 && <p className="owed-clear"><Check aria-hidden="true" />Todo cobrado. Los cortes anteriores están archivados.</p>}
+              {[...shown, ...(showArchived ? archived : [])].map(c => {
+                const open = isOpen(c)
+                const debtors = c.people.filter(p => p.pending > 0).map(p => p.name)
+                return (
+                  <div key={c.cut} className={`owed-cycle is-${c.state} ${open ? 'open' : ''}`}>
+                    <h4 className="owed-cycle-h">
+                      <button className="owed-cycle-head" aria-expanded={open} aria-controls={`oc-${c.cut}`} onClick={() => setToggled(t => ({ ...t, [c.cut]: !open }))}>
+                        <span className="owed-cycle-title">
+                          <small>{c.state === 'late' && <CircleAlert aria-hidden="true" />}{OWED[c.state](c)}</small>
+                          <b>{dayShort(c.start)} al {dayShort(c.cut)}</b>
+                          <span className="muted">{debtors.length ? `${names(debtors)} te ${debtors.length > 1 ? 'deben' : 'debe'}` : `${c.people.length} persona${c.people.length !== 1 ? 's' : ''} · todo pagado`}</span>
+                        </span>
+                        <span className="owed-cycle-total">
+                          <strong className="num">{c.pending > 0 ? fmt(c.pending) : 'Al día'}</strong>
+                          {c.settled > 0 && <small>Te pagaron {fmt(c.settled)}</small>}
+                        </span>
+                        <ChevronDown className="chev" aria-hidden="true" />
+                      </button>
+                    </h4>
+                    {open && (
+                      <div className="owed-cycle-body" id={`oc-${c.cut}`}>
+                      <div className="people">
+                        {c.people.map(p => {
+                          const personId = `${c.cut}:${p.key}`
+                          const total = p.pending + p.settled
+                          const open = openP === personId
+                          return (
+                            <div key={p.key} className={`person ${open ? 'open' : ''}`}>
+                              <button className="person-top" onClick={() => setOpenP(open ? null : personId)} aria-expanded={open}>
+                                <span className="avatar" aria-hidden="true" style={{ background: hexAlpha(p.color, .2), color: p.color, boxShadow: `inset 0 0 0 1.5px ${hexAlpha(p.color, .55)}` }}>{p.name.slice(0, 1).toUpperCase()}</span>
+                                <span className="person-info">
+                                  <b>{p.name}</b>
+                                  <span className="muted">{p.count} compra{p.count !== 1 ? 's' : ''}{p.settled > 0 ? ` · pagó ${fmt(p.settled)}` : ''}</span>
+                                  <span className="bar"><b style={{ width: `${total ? (p.settled / total) * 100 : 0}%`, background: p.color }} /></span>
+                                </span>
+                                <span className={`person-amt ${p.pending > 0 ? 'num' : 'muted'}`}>{p.pending > 0 ? fmt(p.pending) : 'Al día'}</span>
+                                <ChevronRight className="chev" aria-hidden="true" />
+                              </button>
+                              {open && (
+                                <div className="person-body">
+                                  {p.items.slice().sort((a, b) => b.date.localeCompare(a.date)).map((t, i) => (
+                                    <div key={t.id} className="pitem" style={{ '--i': Math.min(i, 8) }}>
+                                      <button className={`check ${t.settled ? 'on' : ''}`} onClick={() => onToggleSettled(t.id)} aria-pressed={!!t.settled} aria-label={`${p.name} pagó ${t.note || getCat('expense', t.category).name}`}><Check /></button>
+                                      <span className="pitem-info"><b>{t.note || getCat('expense', t.category).name}</b><small className="muted">{dayShort(t.date)}</small></span>
+                                      <span className={`num ${t.settled ? 'muted done' : ''}`}>{fmt(t.amount)}</span>
+                                      <button className="icon-btn" onClick={() => onEdit(t.id)} aria-label={`Editar ${t.note || 'la compra'}`} title="Editar"><Pencil /></button>
+                                    </div>
+                                  ))}
+                                  <div className="person-actions">
+                                    {p.pending > 0
+                                      ? <button className="btn btn-ghost btn-sm" onClick={() => onSettlePerson(p.key, true, c.cut)}><HandCoins aria-hidden="true" />{p.name} me pagó todo ({fmt(p.pending)})</button>
+                                      : <button className="btn btn-ghost btn-sm" onClick={() => onSettlePerson(p.key, false, c.cut)}>Reabrir pagos de este ciclo</button>}
+                                    <button className="btn btn-ghost btn-sm" onClick={() => viewCyclePurchases(c.cut)}>Ver compras del ciclo</button>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          )
+                        })}
+                      </div>
+                      {c.state !== 'open' && (
+                        <div className="owed-cycle-foot">
+                          {isArchived(c)
+                            ? <button className="btn btn-ghost btn-sm" onClick={() => onArchiveCut(c.cut, false)}><ArchiveRestore aria-hidden="true" />Sacar del archivo</button>
+                            : <button className="btn btn-ghost btn-sm" onClick={() => onArchiveCut(c.cut, true)}><Archive aria-hidden="true" />Archivar este corte</button>}
+                        </div>
+                      )}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+              {archived.length > 0 && (
+                <button className="btn btn-ghost owed-archive" aria-expanded={showArchived} onClick={() => setShowArchived(v => !v)}>
+                  <Archive aria-hidden="true" />{showArchived ? 'Ocultar cortes archivados' : `Ver cortes archivados (${archived.length})`}
+                </button>
+              )}
+            </div>
+          )}
+          <Sheet open={optsOpen} onClose={() => setOptsOpen(false)} title="Opciones">
+            <div className="field">
+              <span className="lbl">Cortes desplegados al entrar</span>
+              <Seg full label="Cortes desplegados al entrar" value={prefs.open} onChange={v => setPrefs({ open: v })}
+                options={[{ value: 'last', label: 'El último' }, { value: 'all', label: 'Todos' }, { value: 'none', label: 'Ninguno' }]} />
+            </div>
+            <div className="field">
+              <span className="lbl">Cortes cerrados en los que ya te pagaron todo</span>
+              <Seg full label="Cortes ya cobrados" value={prefs.archive} onChange={v => setPrefs({ archive: v })}
+                options={[{ value: true, label: 'Archivar' }, { value: false, label: 'Dejar a la vista' }]} />
+              <small className="muted">Un corte en el que aún te deben no se archiva solo. Si ya cerró, puedes archivarlo tú con «Archivar este corte», aunque no haya llegado la fecha de pago.</small>
+            </div>
+            <div className="actions"><button className="btn btn-brass" onClick={() => setOptsOpen(false)}>Listo</button></div>
+          </Sheet>
+          {received > 0 && (
+            <div className="received-summary">
+              <HandCoins aria-hidden="true" />
+              <div><b>Total que te han pagado</b><small className="muted">Suma de las compras de otras personas que marcaste como pagadas. No cambia tus cuentas.</small></div>
+              <strong className="num"><Money value={received} /></strong>
+            </div>
+          )}
+        </section>
+      )}
+
+      {view === 'graficas' && (
+        <div className="grid g2" role="tabpanel" aria-label="Gráficas de la tarjeta">
+          <ChartPanel title="Pulso del ciclo" sub="Gasto por día hasta tu fecha de pago"
+            table={{ head: ['Día', 'Tuyo', 'Ajeno'], rows: Object.keys(byDay).sort().map(d => [dayShort(d), fmt(byDay[d].own), fmt(byDay[d].ext)]) }}>
+            <CycleStrip start={start} cut={cut} pay={pay} byDay={byDay} />
+            <Legend items={[{ label: 'Tuyo', color: 'var(--own)' }, { label: 'De otros', color: 'var(--ext)' }]} />
+          </ChartPanel>
+          <ChartPanel title="Ciclo a ciclo" sub="Cada columna es un ciclo · toca una para abrirlo"
+            table={{ head: ['Ciclo (corte)', 'Tuyo', 'Ajeno', 'Pago'], rows: history.map(h => [dayShort(h.key), fmt(h.values[0]), fmt(h.values[1]), dayShort(h.pay)]) }}>
+            <Columns data={history} series={[{ name: 'Tuyo', color: 'var(--own)' }, { name: 'De otros', color: 'var(--ext)' }]} mode="stack" selected={cut} onPick={setSel}
+              title={d => `Ciclo del ${dayShort(d.key)}`} />
+            <Legend items={[{ label: 'Tuyo', color: 'var(--own)' }, { label: 'De otros', color: 'var(--ext)' }]} />
+          </ChartPanel>
+        </div>
+      )}
     </div>
   )
 }

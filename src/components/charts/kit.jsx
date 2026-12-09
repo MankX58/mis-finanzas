@@ -81,7 +81,7 @@ export function VizTable({ head, rows }) {
 }
 
 /** Panel de gráfico con alternancia gráfico ⇄ tabla (accesible y útil para copiar datos). */
-export function ChartPanel({ title, sub, table, actions, children, className = '', style }) {
+export function ChartPanel({ title, sub, table, actions, top, children, className = '', style }) {
   const [asTable, setAsTable] = useState(false)
   return (
     <section className={`panel ${className}`} style={style}>
@@ -91,11 +91,12 @@ export function ChartPanel({ title, sub, table, actions, children, className = '
         <span className="spacer" />
         {actions}
         {table && (
-          <button className="icon-btn" aria-pressed={asTable} title={asTable ? 'Ver gráfico' : 'Ver como tabla'} onClick={() => setAsTable(v => !v)}>
-            {asTable ? <ChartColumn /> : <Table2 />}
+          <button type="button" className="icon-btn" aria-pressed={asTable} aria-label="Ver como tabla" title={asTable ? 'Ver gráfico' : 'Ver como tabla'} onClick={() => setAsTable(v => !v)}>
+            {asTable ? <ChartColumn aria-hidden="true" /> : <Table2 aria-hidden="true" />}
           </button>
         )}
       </div>
+      {top}
       {asTable && table ? <VizTable {...table} /> : children}
     </section>
   )

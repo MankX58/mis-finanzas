@@ -1,11 +1,12 @@
-import { useMemo } from 'react'
-import { Search, ReceiptText, X, Wallet } from 'lucide-react'
-import MonthHead from '../components/MonthHead'
+import { useMemo, useState } from 'react'
+import { Search, ReceiptText, X, Wallet, SlidersHorizontal, ArrowDownRight, ArrowUpRight } from 'lucide-react'
+import MonthHead, { MonthSwitch } from '../components/MonthHead'
 import TxRow, { TransferRow } from '../components/TxRow'
-import { Empty, Seg } from '../components/ui'
+import { Empty, Seg, Sheet } from '../components/ui'
 import { fmt, fmtSigned, dayLabel, monthTitle, thisMonth } from '../finance'
 
 export default function Movimientos({ tx, transfers = [], accounts = [], balances = {}, cats, getCat, filters, setFilters, onEdit, onEditTransfer, onDelete, onAdd }) {
+  const [sheet, setSheet] = useState(false)
   const { q, type, cat, month, acc = '' } = filters
   const set = patch => setFilters(f => ({ ...f, ...patch }))
   const options = type ? cats[type] || [] : [...(cats.income || []), ...(cats.expense || [])]
@@ -47,10 +48,19 @@ export default function Movimientos({ tx, transfers = [], accounts = [], balance
   const exp = txs.filter(t => t.type === 'expense').reduce((a, t) => a + t.amount, 0)
   const filtered = q || type || cat || month || acc
   const total = Object.values(balances).reduce((a, v) => a + v, 0)
+  const catName = options.find(c => c.id === cat)?.name || [...(cats.income || []), ...(cats.expense || [])].find(c => c.id === cat)?.name
+
+  // filtros activos como etiquetas que se quitan con un toque
+  const active = [
+    type && { label: type === 'income' ? 'Ingresos' : 'Gastos', clear: { type: '', cat: '' } },
+    month && { label: monthTitle(month), clear: { month: '' } },
+    cat && { label: catName || 'Categoría', clear: { cat: '' } },
+  ].filter(Boolean)
+  const clearAll = () => setFilters({ q: '', type: '', cat: '', month: '', acc: '' })
 
   return (
     <div className="view">
-      <MonthHead title="Movimientos" sub="Todo lo que entra y sale, agrupado por día." />
+      <MonthHead title="Movimientos" sub="Todo lo que entra y sale, día por día." />
 
       {hasAcc && (
         <div className="accstrip rise" style={{ '--i': 1 }} role="group" aria-label="Filtrar por cuenta">
@@ -74,42 +84,42 @@ export default function Movimientos({ tx, transfers = [], accounts = [], balance
       <div className="toolbar rise" style={{ '--i': 1 }}>
         <label className="search">
           <Search aria-hidden="true" />
-          <input className="input" type="search" placeholder="Buscar por nota o categoría…" value={q} onChange={e => set({ q: e.target.value })} aria-label="Buscar movimientos" />
+          <input className="input" type="search" placeholder="Buscar: mercado, arriendo…" value={q} onChange={e => set({ q: e.target.value })} aria-label="Buscar movimientos" />
         </label>
-        <Seg label="Tipo" value={type} onChange={v => set({ type: v, cat: '' })}
-          options={[{ value: '', label: 'Todo' }, { value: 'income', label: 'Ingresos', cls: 'inc' }, { value: 'expense', label: 'Gastos', cls: 'exp' }]} />
-        <Seg label="Periodo" value={month ? 'mes' : 'todo'} onChange={v => set({ month: v === 'mes' ? (month || thisMonth()) : '' })}
-          options={[{ value: 'todo', label: 'Todo' }, { value: 'mes', label: month ? monthTitle(month) : 'Este mes' }]} />
+        <button className="btn btn-ghost" onClick={() => setSheet(true)} aria-haspopup="dialog">
+          <SlidersHorizontal aria-hidden="true" />Filtros{active.length > 0 && <><span className="badge" aria-hidden="true">{active.length}</span><span className="sr">, {active.length} activos</span></>}
+        </button>
       </div>
 
-      <div className="chips rise" style={{ '--i': 2 }} role="group" aria-label="Categorías">
-        <button className="chip" aria-pressed={!cat} onClick={() => set({ cat: '' })}>Todas</button>
-        {options.map(c => (
-          <button key={c.id} className="chip" aria-pressed={cat === c.id} onClick={() => set({ cat: cat === c.id ? '' : c.id })}>
-            <i className="dot" style={{ background: c.color }} />{c.name}
-          </button>
-        ))}
-      </div>
+      {active.length > 0 && (
+        <div className="chips rise" style={{ '--i': 2 }} role="group" aria-label="Filtros activos">
+          {active.map(f => (
+            <button key={f.label} className="chip chip-x" aria-pressed="true" onClick={() => set(f.clear)} aria-label={`Quitar filtro: ${f.label}`}>
+              <span className="cap">{f.label}</span><X aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="resultbar rise" style={{ '--i': 3 }}>
         <span>{list.length} movimiento{list.length !== 1 ? 's' : ''}{acc && hasAcc ? ` · ${acc === 'none' ? 'sin cuenta' : accOf(acc)?.name}` : ''}</span>
         <span className="spacer" />
         {inc > 0 && <span className="num pos">+{fmt(inc)}</span>}
         {exp > 0 && <span className="num neg">−{fmt(exp)}</span>}
-        {filtered && <button className="btn btn-ghost btn-sm" onClick={() => setFilters({ q: '', type: '', cat: '', month: '', acc: '' })}><X />Limpiar</button>}
+        {filtered && <button className="btn btn-ghost btn-sm" onClick={clearAll}><X aria-hidden="true" />Quitar filtros</button>}
       </div>
 
       {groups.length === 0 ? (
-        <div className="panel"><Empty Icon={ReceiptText} title={filtered ? 'Nada coincide con ese filtro' : 'Aún no hay movimientos'}
-          action={!filtered && <button className="btn btn-brass" onClick={onAdd}>Agregar movimiento</button>}>
-          {filtered ? 'Prueba con otra búsqueda o limpia los filtros.' : 'Registra tu primer ingreso o gasto para empezar.'}
+        <div className="panel"><Empty Icon={ReceiptText} title={filtered ? 'Nada coincide con esa búsqueda' : 'Aquí verás todo lo que entra y sale'}
+          action={filtered ? <button className="btn btn-ghost" onClick={clearAll}>Quitar filtros</button> : <button className="btn btn-brass" onClick={onAdd}>Registrar gasto o ingreso</button>}>
+          {filtered ? 'Prueba con otra palabra o quita los filtros.' : 'Cada gasto o ingreso que anotes aparece aquí, agrupado por día.'}
         </Empty></div>
       ) : (
         groups.map((g, gi) => {
           const dayTotal = g.items.reduce((a, { kind, t }) => a + (kind === 'move' ? 0 : t.type === 'income' ? t.amount : -t.amount), 0)
           return (
-            <section key={g.date} className="daygroup">
-              <h3 className="rise" style={{ '--i': Math.min(gi, 6) * .4 }}><span>{dayLabel(g.date)}</span><i />{g.items.some(x => x.kind === 'tx') && <em className={`num ${dayTotal >= 0 ? 'pos' : ''}`}>{dayTotal >= 0 ? '+' : '−'}{fmt(dayTotal)}</em>}</h3>
+            <section key={g.date} className="daygroup" aria-label={dayLabel(g.date)}>
+              <h3 className="rise" style={{ '--i': Math.min(gi, 6) * .4 }}><span>{dayLabel(g.date)}</span><i aria-hidden="true" />{g.items.some(x => x.kind === 'tx') && <em className={`num ${dayTotal >= 0 ? 'pos' : ''}`}>{dayTotal >= 0 ? '+' : '−'}{fmt(dayTotal)}</em>}</h3>
               <div className="txlist">
                 {g.items.map(({ kind, t }, i) => kind === 'move'
                   ? <TransferRow key={'m' + t.id} i={gi + i} t={t} from={accOf(t.from)} to={accOf(t.to)} onEdit={onEditTransfer} />
@@ -119,6 +129,32 @@ export default function Movimientos({ tx, transfers = [], accounts = [], balance
           )
         })
       )}
+
+      <Sheet open={sheet} onClose={() => setSheet(false)} title="Filtrar movimientos">
+        <div className="field"><span className="lbl">¿Qué quieres ver?</span>
+          <Seg full label="Tipo" value={type} onChange={v => set({ type: v, cat: '' })}
+            options={[{ value: '', label: 'Todo' }, { value: 'income', label: 'Ingresos', cls: 'inc', Icon: ArrowUpRight }, { value: 'expense', label: 'Gastos', cls: 'exp', Icon: ArrowDownRight }]} />
+        </div>
+        <div className="field"><span className="lbl">¿De cuándo?</span>
+          <Seg full label="Periodo" value={month ? 'mes' : 'todo'} onChange={v => set({ month: v === 'mes' ? (month || thisMonth()) : '' })}
+            options={[{ value: 'todo', label: 'Todo el tiempo' }, { value: 'mes', label: 'Un mes' }]} />
+          {month && <MonthSwitch month={month} setMonth={m => set({ month: m })} />}
+        </div>
+        <div className="field"><span className="lbl">Categoría</span>
+          <div className="catpick" role="group" aria-label="Categoría">
+            <button type="button" className="chip" aria-pressed={!cat} onClick={() => set({ cat: '' })}>Todas</button>
+            {options.map(c => (
+              <button key={c.id} type="button" className="chip" aria-pressed={cat === c.id} onClick={() => set({ cat: cat === c.id ? '' : c.id })}>
+                <i className="dot" style={{ background: c.color }} aria-hidden="true" />{c.name}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="actions">
+          <button type="button" className="btn btn-ghost" onClick={() => set({ type: '', cat: '', month: '' })} disabled={!type && !cat && !month}>Limpiar</button>
+          <button type="button" className="btn btn-brass" onClick={() => setSheet(false)}>Ver {list.length} movimiento{list.length !== 1 ? 's' : ''}</button>
+        </div>
+      </Sheet>
     </div>
   )
 }

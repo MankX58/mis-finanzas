@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { X } from 'lucide-react'
 import { fmt } from '../finance'
 
 const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -14,6 +15,15 @@ export function Brand({ size = 34 }) {
       <circle cx="23.5" cy="9.2" r="2" fill="#1b1305"/>
     </svg>
   )
+}
+
+/** Foto de la cuenta o, si no hay (o no carga), la inicial sobre latón. */
+export function Avatar({ user, size = 36 }) {
+  const [failed, setFailed] = useState(false)
+  const s = { width: size, height: size, fontSize: Math.round(size * .42) }
+  return user.image && !failed
+    ? <img className="avatar-img" src={user.image} alt="" referrerPolicy="no-referrer" onError={() => setFailed(true)} style={s} />
+    : <span className="avatar-img grad-brass" style={s} aria-hidden="true">{(user.name || user.email || '?').trim().charAt(0).toUpperCase()}</span>
 }
 
 /** Número que "rueda" hasta su nuevo valor (easeOutQuart). */
@@ -39,26 +49,73 @@ export function useCountUp(target, ms = 900) {
 
 export function Money({ value, signed = false, className = '' }) {
   const v = useCountUp(value)
+  // cuando el valor cambia por algo que hiciste, el número brilla un instante (no al entrar a la pantalla)
+  const prev = useRef(value)
+  const [tick, setTick] = useState(0)
+  useEffect(() => { if (prev.current !== value) { prev.current = value; setTick(t => t + 1) } }, [value])
   const sign = v < -0.5 ? '−' : signed && v > 0.5 ? '+' : ''
-  return <span className={`num ${className}`}>{sign}{fmt(v)}</span>
+  return <span key={tick} className={`num ${tick ? 'just-changed' : ''} ${className}`}>{sign}{fmt(v)}</span>
 }
 
-/** Hoja modal nativa (<dialog>): foco atrapado y Esc gratis. Hijos solo montados al abrir → formularios frescos. */
+/** Hoja modal nativa (<dialog>): foco atrapado y Esc gratis. Hijos solo montados al abrir → formularios frescos.
+ *  En móvil se cierra arrastrándola hacia abajo, y el botón Atrás (Android/navegador) la cierra en vez de salir. */
 export function Sheet({ open, onClose, title, children }) {
   const ref = useRef(null)
+  const close = useRef(onClose)
+  close.current = onClose
+  const titleId = useId()
+  const drag = useRef(null)
+
   useEffect(() => {
     const d = ref.current
     if (!d) return
     if (open && !d.open) { d.showModal(); d.querySelector('[data-af]')?.focus() }   // autoFocus de React corre antes de abrir el <dialog>
-    if (!open && d.open) d.close()
+    if (!open && d.open) { d.close(); d.style.transform = '' }
   }, [open])
+
+  useEffect(() => {
+    if (!open) return
+    history.pushState({ sheet: true }, '')
+    const onPop = () => close.current()
+    window.addEventListener('popstate', onPop)
+    return () => {
+      window.removeEventListener('popstate', onPop)
+      if (history.state?.sheet) history.back()     // cerrada desde la app: quita la entrada que pusimos
+    }
+  }, [open])
+
+  const onDown = e => {
+    if (e.target.closest('button') || matchMedia('(min-width:640px)').matches) return
+    drag.current = { y: e.clientY, dy: 0 }
+    try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* puntero ya liberado: el arrastre sigue sin captura */ }
+    ref.current.style.transition = 'none'
+  }
+  const onMove = e => {
+    const g = drag.current
+    if (!g) return
+    g.dy = Math.max(0, e.clientY - g.y)
+    ref.current.style.transform = `translateY(${g.dy}px)`
+  }
+  const onUp = () => {
+    const g = drag.current
+    if (!g) return
+    drag.current = null
+    const d = ref.current
+    d.style.transition = 'transform .3s var(--ease)'
+    if (g.dy > 90) close.current()
+    else d.style.transform = ''
+  }
+
   return (
-    <dialog ref={ref} className="sheet" aria-label={title} onClose={onClose}
+    <dialog ref={ref} className="sheet" aria-labelledby={titleId} onClose={onClose}
       onClick={e => { if (e.target === ref.current) onClose() }}>
       {open && (
         <div className="sheet-in">
-          <div className="grab" />
-          <h2>{title}</h2>
+          <div className="sheet-top" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+            <div className="grab" aria-hidden="true" />
+            <h2 id={titleId}>{title}</h2>
+            <button type="button" className="icon-btn sheet-x" onClick={onClose} aria-label="Cerrar"><X /></button>
+          </div>
           {children}
         </div>
       )}
@@ -81,7 +138,7 @@ export function MoneyInput({ value, onChange, autoFocus, id }) {
 export function Empty({ Icon, title, children, action }) {
   return (
     <div className="empty">
-      <div className="art"><Icon /></div>
+      <div className="art" aria-hidden="true"><Icon /></div>
       <b>{title}</b>
       {children && <p>{children}</p>}
       {action}
@@ -89,11 +146,59 @@ export function Empty({ Icon, title, children, action }) {
   )
 }
 
+/** Píldora que se desliza hasta la opción elegida (pestañas y segmentados). La 1.ª vez se coloca sin animar. */
+function useThumb(value) {
+  const ref = useRef(null)
+  useLayoutEffect(() => {
+    const box = ref.current
+    if (!box) return
+    const place = () => {
+      const on = box.querySelector('[aria-selected=true],[aria-pressed=true]')
+      box.classList.toggle('has-thumb', !!on)
+      if (!on) return
+      box.style.setProperty('--tx', on.offsetLeft + 'px')
+      box.style.setProperty('--tw', on.offsetWidth + 'px')
+    }
+    place()
+    const raf = requestAnimationFrame(() => box.classList.add('thumb-ready'))
+    const ro = new ResizeObserver(place)
+    ro.observe(box)
+    box.querySelectorAll('button').forEach(b => ro.observe(b))
+    return () => { cancelAnimationFrame(raf); ro.disconnect() }
+  }, [value])
+  return ref
+}
+
 export function Seg({ value, onChange, options, full, label }) {
+  const ref = useThumb(value)
   return (
-    <div className={`seg ${full ? 'full' : ''}`} role="group" aria-label={label}>
+    <div ref={ref} className={`seg ${full ? 'full' : ''}`} role="group" aria-label={label}>
       {options.map(o => (
-        <button key={o.value} type="button" className={o.cls || ''} aria-pressed={value === o.value} onClick={() => onChange(o.value)}>{o.label}</button>
+        <button key={o.value} type="button" className={o.cls || ''} aria-pressed={value === o.value} onClick={() => onChange(o.value)}>
+          {o.Icon && <o.Icon aria-hidden="true" />}{o.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Pestañas (role=tablist): flechas ← → para moverse con teclado. */
+export function Tabs({ value, onChange, options, label }) {
+  const onKey = e => {
+    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+    if (!step) return
+    const i = (options.findIndex(o => o.value === value) + step + options.length) % options.length
+    onChange(options[i].value)
+    e.currentTarget.parentElement.children[i]?.focus()
+  }
+  const ref = useThumb(value)
+  return (
+    <div ref={ref} className="tabs" role="tablist" aria-label={label}>
+      {options.map(o => (
+        <button key={o.value} type="button" role="tab" aria-selected={value === o.value} tabIndex={value === o.value ? 0 : -1}
+          onClick={() => onChange(o.value)} onKeyDown={onKey}>
+          {o.Icon && <o.Icon aria-hidden="true" />}{o.label}{o.badge}
+        </button>
       ))}
     </div>
   )

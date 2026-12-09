@@ -1,25 +1,25 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import { LayoutDashboard, ReceiptText, CreditCard, Target, Settings, Plus } from 'lucide-react'
+import { House, ReceiptText, CreditCard, Target, Settings, Plus } from 'lucide-react'
 import { Brand, Money } from './ui'
 
 export const TABS = [
-  { id: 'resumen',     label: 'Resumen',      short: 'Resumen', Icon: LayoutDashboard },
-  { id: 'movimientos', label: 'Movimientos',  short: 'Movs.',   Icon: ReceiptText },
-  { id: 'tarjeta',     label: 'Tarjeta',      short: 'Tarjeta', Icon: CreditCard },
-  { id: 'presupuesto', label: 'Presupuesto',  short: 'Presup.', Icon: Target },
-  { id: 'ajustes',     label: 'Ajustes',      short: 'Ajustes', Icon: Settings },
+  { id: 'resumen',     label: 'Inicio',      Icon: House },
+  { id: 'movimientos', label: 'Movimientos', Icon: ReceiptText },
+  { id: 'tarjeta',     label: 'Tarjeta',     Icon: CreditCard },
+  { id: 'presupuesto', label: 'Presupuesto', Icon: Target },
+  { id: 'ajustes',     label: 'Ajustes',     Icon: Settings },   // en móvil se abre desde el avatar de arriba
 ]
 
-/** Una sola barra que cambia de forma: inferior (móvil), riel (tablet) o lateral (PC).
- *  El indicador activo se desliza midiendo el elemento activo, sea cual sea el layout. */
-export default function Nav({ active, onChange, onAdd, addLabel, month, balance }) {
+/** Una sola barra que cambia de forma: inferior con botón flotante (móvil), riel (tablet) o lateral (PC). */
+export default function Nav({ active, onChange, onAdd, addLabel, balance }) {
   const ref = useRef(null)
 
+  // indicador deslizante (solo se ve en la barra lateral de escritorio)
   useLayoutEffect(() => {
     const nav = ref.current
     const place = () => {
       const el = nav.querySelector('.nav-item[aria-current=page]')
-      nav.style.setProperty('--ind-o', el && el.offsetWidth ? 1 : 0)   // pestaña oculta en móvil (Ajustes): sin indicador
+      nav.style.setProperty('--ind-o', el && el.offsetWidth ? 1 : 0)
       if (!el || !el.offsetWidth) return
       nav.style.setProperty('--ind-x', el.offsetLeft + 'px')
       nav.style.setProperty('--ind-y', el.offsetTop + 'px')
@@ -47,15 +47,15 @@ export default function Nav({ active, onChange, onAdd, addLabel, month, balance 
     <nav className="nav" ref={ref} aria-label="Principal">
       <div className="nav-brand"><Brand /><span><b>Mis Finanzas</b><small>Dinero y tarjeta</small></span></div>
       <div className="nav-add">
-        <button className="btn-add" onClick={onAdd} aria-label={addLabel}><Plus /><span className="nav-add-label">{addLabel}</span></button>
+        <button className="btn-add" onClick={onAdd} aria-label={addLabel} title={addLabel}><Plus aria-hidden="true" /><span className="nav-add-label" aria-hidden="true">{addLabel}</span></button>
       </div>
-      {TABS.map(({ id, label, short, Icon }, i) => (
-        <button key={id} className={`nav-item ${i === 4 ? 'only-wide' : ''}`} style={{ '--o-m': i < 2 ? 1 : 3, '--o-d': i + 2 }}
-          aria-current={active === id ? 'page' : undefined} title={label}
+      {TABS.map(({ id, label, Icon }, i) => (
+        <button key={id} className={`nav-item ${id === 'ajustes' ? 'only-wide' : ''}`}
+          aria-current={active === id ? 'page' : undefined}
           onClick={() => (active === id ? window.scrollTo({ top: 0, behavior: 'smooth' }) : onChange(id))}>
-          <Icon />
-          <span className="lbl-s">{short}</span><span className="lbl-l">{label}</span>
-          <kbd className="nav-kbd num">{i + 1}</kbd>
+          <span className="nav-ico"><Icon aria-hidden="true" /></span>
+          <span className="nav-lbl">{label}</span>
+          <kbd className="nav-kbd num" aria-hidden="true">{i + 1}</kbd>
         </button>
       ))}
       <i className="nav-ind" aria-hidden="true" />

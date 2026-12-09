@@ -1,19 +1,30 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
-import { Undo2, Settings } from 'lucide-react'
-import Nav from './components/Nav'
-import { Brand } from './components/ui'
+import { Undo2 } from 'lucide-react'
+import Nav, { TABS } from './components/Nav'
+import { Brand, Avatar } from './components/ui'
 import { TxSheet, BudgetSheet, CatSheet, CardSetupSheet, CardTxSheet, AccountSheet } from './components/Sheets'
 import Resumen from './views/Resumen'
 import Movimientos from './views/Movimientos'
 import Tarjeta from './views/Tarjeta'
 import Presupuesto from './views/Presupuesto'
 import Ajustes from './views/Ajustes'
-import { thisMonth, monthTotals, peopleSummary, personKey, setPersonCycleSettled, accountBalances } from './finance'
+import { thisMonth, monthTotals, peopleSummary, personKey, setPersonCycleSettled, accountBalances, dayShort } from './finance'
 
 const NO_FILTERS = { q: '', type: '', cat: '', month: '', acc: '' }
+// La pestaña vive en la URL (#tarjeta…): el botón Atrás de Android vuelve a la anterior en vez de cerrar la app.
+const tabFromHash = () => { const h = location.hash.slice(1); return TABS.some(t => t.id === h) ? h : 'resumen' }
 
 export default function App({ user, initial, onChange, onSignOut }) {
-  const [tab, setTab] = useState('resumen')
+  const [tab, setTabState] = useState(tabFromHash)
+  const setTab = useCallback(t => {
+    if (t !== tabFromHash()) history.pushState(null, '', '#' + t)
+    setTabState(t)
+  }, [])
+  useEffect(() => {
+    const onPop = () => setTabState(tabFromHash())
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
   const [month, setMonth] = useState(thisMonth())
   const [filters, setFilters] = useState(NO_FILTERS)
 
@@ -23,6 +34,7 @@ export default function App({ user, initial, onChange, onSignOut }) {
   const [card, setCard] = useState(initial.card)
   const [cardTx, setCardTx] = useState(initial.cardTx)
   const [cardPaid, setCardPaid] = useState(initial.cardPaid)
+  const [owedArchived, setOwedArchived] = useState(initial.owedArchived || {})   // «Me deben»: true = archivado a mano, false = dejado a la vista
   const [accounts, setAccounts] = useState(initial.accounts || [])     // opcional: sin cuentas, todo se ve como siempre
   const [transfers, setTransfers] = useState(initial.transfers || [])
 
@@ -39,8 +51,8 @@ export default function App({ user, initial, onChange, onSignOut }) {
   const first = useRef(true)
   useEffect(() => {
     if (first.current) { first.current = false; return }
-    onChange({ tx, budgets, cats, card, cardTx, cardPaid, accounts, transfers })
-  }, [tx, budgets, cats, card, cardTx, cardPaid, accounts, transfers]) // eslint-disable-line react-hooks/exhaustive-deps
+    onChange({ tx, budgets, cats, card, cardTx, cardPaid, owedArchived, accounts, transfers })
+  }, [tx, budgets, cats, card, cardTx, cardPaid, owedArchived, accounts, transfers]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { window.scrollTo({ top: 0 }) }, [tab])
 
   const getCat = useCallback((type, id) => cats[type]?.find(c => c.id === id) || { id, name: 'Sin categoría', color: '#8c919b' }, [cats])
@@ -124,6 +136,7 @@ export default function App({ user, initial, onChange, onSignOut }) {
   const deleteBudget = id => {
     const gone = budgets.find(b => b.id === id)
     setBudgets(p => p.filter(b => b.id !== id))
+    setBudgetSheet(null)
     say('Presupuesto eliminado', () => setBudgets(p => [...p, gone]))
   }
 
@@ -138,6 +151,7 @@ export default function App({ user, initial, onChange, onSignOut }) {
     const gone = cats[type].find(c => c.id === id)
     const used = tx.filter(t => t.type === type && t.category === id).length
     setCats(p => ({ ...p, [type]: p[type].filter(c => c.id !== id) }))
+    setCatSheet(null)
     say(used ? `«${gone.name}» eliminada · ${used} movimiento${used > 1 ? 's' : ''} quedan sin categoría` : `«${gone.name}» eliminada`,
       () => setCats(p => ({ ...p, [type]: [...p[type], gone] })))
   }
@@ -163,6 +177,12 @@ export default function App({ user, initial, onChange, onSignOut }) {
     setCardTx(p => setPersonCycleSettled(p, key, value, card.cutDay, cut))
     say(value ? 'Cuentas de este ciclo saldadas ✓' : 'Cuentas de este ciclo reabiertas')
   }
+  const archiveCut = (cut, value) => {
+    const prev = owedArchived[cut]
+    setOwedArchived(p => ({ ...p, [cut]: value }))
+    say(value ? `Corte del ${dayShort(cut)} archivado` : `Corte del ${dayShort(cut)} a la vista`, () => setOwedArchived(p => ({ ...p, [cut]: prev })))
+  }
+  const autoArchived = cut => say(`Ya te pagaron todo el corte del ${dayShort(cut)}: lo archivé`, () => setOwedArchived(p => ({ ...p, [cut]: false })))
   const togglePaid = cut => {
     const wasPaid = !!cardPaid[cut]
     setCardPaid(p => ({ ...p, [cut]: !wasPaid }))
@@ -170,11 +190,11 @@ export default function App({ user, initial, onChange, onSignOut }) {
   }
 
   // El botón "+" entiende la pantalla en la que estás.
+  // Siempre hay botón «+» (si desapareciera, la barra lateral saltaría). En Ajustes registra un movimiento.
   const addAction = {
-    tarjeta:     { label: 'Compra con tarjeta', run: () => (card ? setCardTxSheet({ id: null }) : setCardSheet(true)) },
-    presupuesto: { label: 'Nuevo presupuesto',  run: () => setBudgetSheet({ budget: null }) },
-    ajustes:     { label: 'Nueva categoría',    run: () => setCatSheet({ type: 'expense' }) },
-  }[tab] || { label: 'Nuevo movimiento', run: () => setTxSheet({ id: null }) }
+    tarjeta:     card ? { label: 'Registrar compra', run: () => setCardTxSheet({ id: null }) } : { label: 'Configurar tarjeta', run: () => setCardSheet(true) },
+    presupuesto: { label: 'Nuevo presupuesto', run: () => setBudgetSheet({ budget: null }) },
+  }[tab] || { label: 'Registrar movimiento', run: () => setTxSheet({ id: null }) }
 
   const editingTx = txSheet?.id ? tx.find(t => t.id === txSheet.id) : null
   const editingTransfer = txSheet?.transferId ? transfers.find(t => t.id === txSheet.transferId) : null
@@ -182,36 +202,38 @@ export default function App({ user, initial, onChange, onSignOut }) {
 
   return (
     <div className="app">
-      {/* Header móvil: marca a la izquierda, ajustes a la derecha */}
+      {/* Header móvil: marca a la izquierda, tu cuenta (ajustes) a la derecha */}
       <header className="topbar">
         <Brand size={36} />
         <div className="topbar-name"><b>Mis Finanzas</b><small>Dinero y tarjeta</small></div>
-        <button className="icon-btn" onClick={() => setTab(tab === 'ajustes' ? 'resumen' : 'ajustes')} aria-label={tab === 'ajustes' ? 'Volver' : 'Ajustes'} aria-pressed={tab === 'ajustes'}><Settings /></button>
+        <button className="me-btn" onClick={() => setTab(tab === 'ajustes' ? 'resumen' : 'ajustes')} aria-label="Tu cuenta y ajustes" aria-pressed={tab === 'ajustes'}>
+          <Avatar user={user} size={36} />
+        </button>
       </header>
-      <Nav active={tab} onChange={setTab} onAdd={addAction.run} addLabel={addAction.label} month={thisMonth()} balance={balance} />
+      <Nav active={tab} onChange={setTab} onAdd={addAction.run} addLabel={addAction.label} balance={balance} />
 
       <main className="main">
         <div key={tab}>
           {tab === 'resumen' && <Resumen tx={tx} accounts={accounts} balances={balances} getCat={getCat} month={month} setMonth={setMonth} card={card} cardTx={cardTx} cardPaid={cardPaid}
-            goTo={goTo} onEdit={id => setTxSheet({ id })} onDelete={deleteTx} onAdd={() => setTxSheet({ id: null })} />}
+            goTo={goTo} onSetupCard={() => setCardSheet(true)} onEdit={id => setTxSheet({ id })} onDelete={deleteTx} onAdd={() => setTxSheet({ id: null })} />}
           {tab === 'movimientos' && <Movimientos tx={tx} transfers={transfers} accounts={accounts} balances={balances} cats={cats} getCat={getCat} filters={filters} setFilters={setFilters}
             onEditTransfer={id => setTxSheet({ transferId: id })} onNewAccount={() => setAccSheet({ account: null })}
             onEdit={id => setTxSheet({ id })} onDelete={deleteTx} onAdd={() => setTxSheet({ id: null })} />}
-          {tab === 'tarjeta' && <Tarjeta card={card} cardTx={cardTx} cardPaid={cardPaid} getCat={getCat}
+          {tab === 'tarjeta' && <Tarjeta card={card} cardTx={cardTx} cardPaid={cardPaid} owedArchived={owedArchived} onArchiveCut={archiveCut} onAutoArchived={autoArchived} getCat={getCat}
             onSetup={() => setCardSheet(true)} onAdd={() => setCardTxSheet({ id: null })} onEdit={id => setCardTxSheet({ id })} onDelete={deleteCardTx}
             onToggleSettled={toggleSettled} onSettlePerson={settlePerson} onTogglePaid={togglePaid} />}
           {tab === 'presupuesto' && <Presupuesto tx={tx} budgets={budgets} getCat={getCat} month={month} setMonth={setMonth}
-            onNew={() => setBudgetSheet({ budget: null })} onEdit={b => setBudgetSheet({ budget: b })} onDelete={deleteBudget} />}
+            onNew={() => setBudgetSheet({ budget: null })} onEdit={b => setBudgetSheet({ budget: b })} />}
           {tab === 'ajustes' && <Ajustes user={user} onSignOut={onSignOut} cats={cats} tx={tx}
-            accounts={accounts} balances={balances} onNewAccount={() => setAccSheet({ account: null })} onEditAccount={a => setAccSheet({ account: a })} onNew={type => setCatSheet({ type })} onEdit={(type, cat) => setCatSheet({ type, cat })} onDelete={deleteCat} />}
+            accounts={accounts} balances={balances} onNewAccount={() => setAccSheet({ account: null })} onEditAccount={a => setAccSheet({ account: a })} onNew={type => setCatSheet({ type })} onEdit={(type, cat) => setCatSheet({ type, cat })} />}
         </div>
       </main>
 
       <TxSheet open={!!txSheet} onClose={() => setTxSheet(null)} tx={editingTx} transfer={editingTransfer} cats={cats} accounts={accounts}
         onSave={saveTx} onDelete={deleteTx} onSaveTransfer={saveTransfer} onDeleteTransfer={deleteTransfer} />
       <AccountSheet open={!!accSheet} onClose={() => setAccSheet(null)} account={accSheet?.account} unassigned={unassigned} onSave={saveAccount} onDelete={deleteAccount} />
-      <BudgetSheet open={!!budgetSheet} onClose={() => setBudgetSheet(null)} budget={budgetSheet?.budget} cats={cats} onSave={saveBudget} />
-      <CatSheet open={!!catSheet} onClose={() => setCatSheet(null)} initialType={catSheet?.type} cat={catSheet?.cat} onSave={saveCat} />
+      <BudgetSheet open={!!budgetSheet} onClose={() => setBudgetSheet(null)} budget={budgetSheet?.budget} cats={cats} onSave={saveBudget} onDelete={deleteBudget} />
+      <CatSheet open={!!catSheet} onClose={() => setCatSheet(null)} initialType={catSheet?.type} cat={catSheet?.cat} onSave={saveCat} onDelete={deleteCat} />
       <CardSetupSheet open={cardSheet} onClose={() => setCardSheet(false)} card={card} onSave={saveCard} />
       {card && <CardTxSheet open={!!cardTxSheet} onClose={() => setCardTxSheet(null)} tx={editingCardTx} card={card} cats={cats} people={people} onSave={saveCardTx} onDelete={deleteCardTx} />}
 
@@ -219,7 +241,7 @@ export default function App({ user, initial, onChange, onSignOut }) {
         {toast && (
           <div className="toast" key={toast.n}>
             <span>{toast.msg}</span>
-            {toast.undo && <button onClick={() => { toast.undo(); setToast(null) }}><Undo2 size={15} style={{ verticalAlign: '-2px', marginRight: 5 }} />Deshacer</button>}
+            {toast.undo && <button onClick={() => { toast.undo(); setToast(null) }}><Undo2 aria-hidden="true" />Deshacer</button>}
           </div>
         )}
       </div>

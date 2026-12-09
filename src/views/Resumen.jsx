@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
-import { ArrowRight, CreditCard, PiggyBank, TrendingDown, TrendingUp, ReceiptText, Wallet } from 'lucide-react'
-import MonthHead from '../components/MonthHead'
+import { ArrowRight, ChevronDown, ChevronRight, CreditCard, PiggyBank, TrendingDown, TrendingUp, ReceiptText, Wallet } from 'lucide-react'
+import { MonthSwitch } from '../components/MonthHead'
 import TxRow from '../components/TxRow'
-import { Empty, Money } from '../components/ui'
+import { Empty, Money, Seg, Tabs } from '../components/ui'
 import { ChartPanel, Legend } from '../components/charts/kit'
 import Donut from '../components/charts/Donut'
 import Pace from '../components/charts/Pace'
@@ -14,11 +14,15 @@ import {
 } from '../finance'
 
 const WEEKDAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
+const CHARTS = [{ value: 'ritmo', label: 'Ritmo' }, { value: 'meses', label: '6 meses' }, { value: 'dias', label: 'Por día' }]
 
-export default function Resumen({ tx, accounts = [], balances = {}, getCat, month, setMonth, card, cardTx, cardPaid, goTo, onEdit, onDelete, onAdd }) {
+export default function Resumen({ tx, accounts = [], balances = {}, getCat, month, setMonth, card, cardTx, cardPaid, goTo, onSetupCard, onEdit, onDelete, onAdd }) {
   const [active, setActive] = useState(null)
+  const [allCats, setAllCats] = useState(false)
   const [mode, setModeState] = useState(() => ld('mf_resumen_mode', 'global'))
   const setMode = m => { setModeState(m); sv('mf_resumen_mode', m) }
+  const [chart, setChartState] = useState(() => ld('mf_resumen_chart', 'ritmo'))
+  const setChart = c => { setChartState(c); sv('mf_resumen_chart', c) }
   const isGlobal = mode === 'global'
   const now = thisMonth()
   const T = useMemo(() => monthTotals(tx, month), [tx, month])
@@ -69,10 +73,9 @@ export default function Resumen({ tx, accounts = [], balances = {}, getCat, mont
   const co = card ? cardOverview(card, cardTx, cardPaid) : null
   const nextDue = co?.due[0]
 
-  // Mes actual: lo que debes hoy en la tarjeta (solo lo tuyo, mismo número que la tarjeta de abajo y la pestaña Tarjeta).
+  // Mes actual: lo que debes hoy en la tarjeta (solo lo tuyo, mismo número que la pestaña Tarjeta).
   // Otros meses: tus compras propias con tarjeta hechas ese mes.
-  // Global (por defecto): todo lo que ha entrado y salido, sin importar el mes, menos lo tuyo en todos los cortes sin pagar
-  // (actual y próximo). Así un gasto de otro mes sale de la misma bolsa y no te deja en negativo si aún te queda plata.
+  // Global (por defecto): todo lo que ha entrado y salido, sin importar el mes, menos lo tuyo en todos los cortes sin pagar.
   const isNow = month === now
   const G = useMemo(() => monthTotals(tx, ''), [tx]) // '' = todos los meses
   const B = isGlobal ? G : T
@@ -82,181 +85,197 @@ export default function Resumen({ tx, accounts = [], balances = {}, getCat, mont
 
   const saved = B.inc > 0 ? Math.round((B.bal / B.inc) * 100) : null
   const expDelta = P.exp > 0 ? Math.round(((T.exp - P.exp) / P.exp) * 100) : null
+  const shown = allCats ? cats : cats.slice(0, 3)
 
-  return (
-    <div className="view">
-      <MonthHead title="Resumen" sub="Cómo va tu dinero este mes, de un vistazo." month={month} setMonth={setMonth} />
-
-      {noData && (
-        <div className="panel rise" style={{ '--i': 0, marginBottom: 16 }}>
-          <Empty Icon={Wallet} title="Tu libro está en blanco"
-            action={<button className="btn btn-brass" onClick={onAdd}>Registrar el primer movimiento</button>}>
-            Anota un ingreso o un gasto y aquí aparecerán el balance, los gráficos y el ritmo del mes.
-          </Empty>
-        </div>
-      )}
-
-      {/* Dónde está tu dinero: solo si el usuario creó cuentas */}
-      {accounts.length > 0 && (
-        <section className="panel rise" style={{ '--i': 0, marginBottom: 16 }} aria-labelledby="where-h">
-          <div className="panel-h"><h3 id="where-h">Dónde está tu dinero</h3><span className="spacer" />
-            <button className="btn btn-ghost btn-sm" onClick={() => goTo('movimientos')}>Ver movimientos<ArrowRight /></button>
-            <p>Saldo de hoy en cada cuenta · toca una para ver sus movimientos</p>
-          </div>
-          <div className="accstrip">
-            {accounts.map(a => (
-              <button key={a.id} className="acccard" style={{ '--ac': a.color }} onClick={() => goTo('movimientos', { acc: a.id })} aria-label={`${a.name}: ${fmtSigned(balances[a.id] || 0)}. Ver sus movimientos`}>
-                <span className="acccard-h"><i className="dot" style={{ background: a.color }} aria-hidden="true" />{a.name}</span>
-                <b className={`num ${(balances[a.id] || 0) < 0 ? 'neg' : ''}`}>{fmtSigned(balances[a.id] || 0)}</b>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Balance + tarjeta */}
-      <div className="grid g21">
-        <section className="panel rise" style={{ '--i': 1 }}>
-          <div className="panel-h"><h3>{isGlobal ? 'Tu saldo total' : `Tus cuentas de ${monthTitle(month)}`}</h3>
-            {saved !== null && <span className={`delta ${saved >= 0 ? 'good' : 'bad'}`}><PiggyBank />{saved >= 0 ? `Ahorraste el ${saved}% de lo que entró` : 'Gastaste más de lo que entró'}</span>}
-            <span className="spacer" />
-            <div className="chips" role="group" aria-label="Cómo hacer las cuentas" style={{ padding: 0, margin: 0, mask: 'none' }}>
-              <button type="button" className="chip" aria-pressed={isGlobal} onClick={() => setMode('global')}>Global</button>
-              <button type="button" className="chip" aria-pressed={!isGlobal} onClick={() => setMode('month')}>Mes a mes</button>
-            </div>
-          </div>
-          <div className="accounts">
-            <div className="acct">
-              <span className="muted">Sin tarjeta</span>
-              <b className={`display hero-num ${B.bal >= 0 ? '' : 'neg'}`}><Money value={B.bal} /></b>
-              <small className="muted">{isGlobal ? 'Todo lo que ha entrado menos todo lo que ha salido' : 'Ingresos menos gastos del mes'}</small>
-            </div>
-            <div className="acct">
-              <span className="muted">Con tarjeta</span>
-              <b className={`display hero-num ${withCard >= 0 ? '' : 'neg'}`}><Money value={withCard} /></b>
-              <small className="muted">{cardOwn > 0 ? (debtNow ? 'Descontando lo que debes en la tarjeta (todos los cortes sin pagar)' : 'Descontando tus compras con tarjeta del mes') : 'No debes nada en la tarjeta'}</small>
-            </div>
-          </div>
-          <div className="ledger">
-            <div className="lrow"><span className="lbl">Entraron</span><i className="leader" /><span className="val num pos">+{fmt(B.inc)}</span></div>
-            <div className="lrow"><span className="lbl">Salieron</span><i className="leader" />
-              {!isGlobal && expDelta !== null && <span className={`delta ${expDelta <= 0 ? 'good' : 'bad'}`}>{expDelta <= 0 ? <TrendingDown /> : <TrendingUp />}{Math.abs(expDelta)}% vs {prevName}</span>}
-              <span className="val num neg">−{fmt(B.exp)}</span></div>
-            <div className="lrow total"><span className="lbl">Te quedan sin tarjeta</span><i className="leader" /><span className={`val num ${B.bal >= 0 ? 'pos' : 'neg'}`}>{fmtSigned(B.bal)}</span></div>
-            <div className="lrow"><span className="lbl">{debtNow ? 'Deuda de la tarjeta · solo lo tuyo' : 'Compras con tarjeta · solo lo tuyo'}</span><i className="leader" /><span className="val num neg">−{fmt(cardOwn)}</span></div>
-            <div className="lrow total"><span className="lbl">Te quedan con tarjeta</span><i className="leader" /><span className={`val num ${withCard >= 0 ? 'pos' : 'neg'}`}>{fmtSigned(withCard)}</span></div>
-          </div>
-        </section>
-
-        <button className="panel cardwidget rise" style={{ '--i': 2 }} onClick={() => goTo('tarjeta')}>
-          <span className="cw-ico"><CreditCard /></span>
-          {!card ? (
-            <>
-              <b>Controla tu tarjeta de crédito</b>
-              <span className="muted">Configura tu corte y tu pago, anota compras y separa lo que es de otras personas.</span>
-              <span className="cw-go">Configurar <ArrowRight /></span>
-            </>
-          ) : nextDue ? (
-            <>
-              <span className="muted">Debes pagar el {dayShort(nextDue.pay)}</span>
-              <b className="display num cw-amt"><Money value={nextDue.own} /></b>
-              <span className={`delta ${diffDays(today(), nextDue.pay) < 0 ? 'bad' : ''}`}>{diffDays(today(), nextDue.pay) < 0 ? 'Vencido ' : 'Vence '}{relDays(diffDays(today(), nextDue.pay))}</span>
-              <span className="cw-go">Ver tarjeta <ArrowRight /></span>
-            </>
-          ) : (
-            <>
-              <span className="muted">Tarjeta al día · cierra {relDays(co.daysToCut)}</span>
-              <b className="display num cw-amt"><Money value={co.open.own} /></b>
-              <span className="muted">llevas en este ciclo (solo lo tuyo)</span>
-              <span className="cw-go">Ver tarjeta <ArrowRight /></span>
-            </>
-          )}
-        </button>
-      </div>
-
-      {/* Dónde se va + ritmo */}
-      <div className="grid g2">
-        <ChartPanel className="rise" style={{ '--i': 3 }} title="¿A dónde se va el dinero?" sub={cats.length ? `${cats.length} categorías en ${monthName(month)}` : ''}
-          table={{ head: ['Categoría', 'Gastado', '% del total'], rows: cats.map(c => [c.name, fmt(c.value), Math.round((c.value / T.exp) * 100) + '%']) }}>
-          {cats.length === 0 ? (
-            <Empty Icon={ReceiptText} title="Sin gastos este mes">Cuando registres gastos verás aquí en qué categorías se van.</Empty>
-          ) : (
-            <div className="donut-row">
-              <Donut data={cats} total={T.exp} active={active} setActive={setActive} onPick={id => goTo('movimientos', { cat: id, type: 'expense', month })} />
-              <ol className="rank">
-                {cats.slice(0, 6).map(c => (
-                  <li key={c.id}>
-                    <button onPointerEnter={() => setActive(c.id)} onPointerLeave={() => setActive(null)} onFocus={() => setActive(c.id)} onBlur={() => setActive(null)}
-                      onClick={() => goTo('movimientos', { cat: c.id, type: 'expense', month })} className={active && active !== c.id ? 'dim' : ''}>
-                      <span className="rank-top"><i style={{ background: c.color }} />{c.name}<em className="num">{fmt(c.value)}</em></span>
-                      <span className="rank-bar"><b style={{ width: `${(c.value / cats[0].value) * 100}%`, background: c.color }} /></span>
-                    </button>
-                  </li>
-                ))}
-                {cats.length > 6 && <li className="muted rank-more">y {cats.length - 6} más · toca la dona o usa la tabla</li>}
-              </ol>
-            </div>
-          )}
-        </ChartPanel>
-
-        <ChartPanel className="rise" style={{ '--i': 4 }} title="Ritmo del mes" sub="Gasto acumulado día a día"
-          table={{ head: ['Día', monthName(month), prevName], rows: pace.daily.map((_, d) => [d + 1, pace.cur[d] != null ? fmt(pace.cur[d]) : '—', pace.prevCum[d] != null ? fmt(pace.prevCum[d]) : '—']) }}>
-          {pace.upto > 0 && (pace.mine > 0 || pace.prevCum.at(-1) > 0) ? (
-            <>
-              <p className="insight">
-                {pace.theirs > 0 ? (
-                  <>Llevas <b className="num">{fmt(pace.mine)}</b>, <b className={pace.mine <= pace.theirs ? 'pos' : 'neg'}>{fmt(Math.abs(pace.mine - pace.theirs))} {pace.mine <= pace.theirs ? 'menos' : 'más'}</b> que {prevName} a esta altura.</>
-                ) : (<>Llevas <b className="num">{fmt(pace.mine)}</b> gastados.</>)}
-                {pace.proj != null && <> A este ritmo cerrarías cerca de <b className="num">{fmt(pace.proj)}</b>.</>}
-              </p>
-              <Pace cur={pace.cur} prev={pace.prevCum} days={pace.dim} proj={pace.proj} label={monthName(month)} prevLabel={prevName} />
-              <Legend items={[{ label: monthName(month), color: 'var(--expense)' }, { label: prevName, color: 'var(--muted)', dash: true }, ...(pace.proj != null ? [{ label: 'Proyección', color: 'var(--text-2)', dash: true }] : [])]} />
-            </>
-          ) : (
-            <Empty Icon={TrendingUp} title="Sin datos de este mes todavía">{month > now ? 'Este mes aún no empieza.' : 'Aún no hay gastos para dibujar el ritmo.'}</Empty>
-          )}
-        </ChartPanel>
-      </div>
-
-      {/* Seis meses + semana tipo */}
-      <div className="grid g21">
-        <ChartPanel className="rise" style={{ '--i': 5 }} title="Ingresos y gastos" sub="Últimos 6 meses · toca un mes para verlo"
-          table={{ head: ['Mes', 'Ingresos', 'Gastos', 'Balance'], rows: flow.map(f => [monthTitle(f.ym), fmt(f.inc), fmt(f.exp), fmtSigned(f.inc - f.exp)]) }}>
+  // ─── análisis: un gráfico a la vez ───────────────────────────────────────────
+  const analysis = {
+    ritmo: {
+      sub: 'Gasto acumulado día a día, contra el mes anterior',
+      table: { head: ['Día', monthName(month), prevName], rows: pace.daily.map((_, d) => [d + 1, pace.cur[d] != null ? fmt(pace.cur[d]) : '—', pace.prevCum[d] != null ? fmt(pace.prevCum[d]) : '—']) },
+      body: pace.upto > 0 && (pace.mine > 0 || pace.prevCum.at(-1) > 0) ? (
+        <>
+          <p className="insight">
+            {pace.theirs > 0 ? (
+              <>Llevas <b className="num">{fmt(pace.mine)}</b>, <b className={pace.mine <= pace.theirs ? 'pos' : 'neg'}>{fmt(Math.abs(pace.mine - pace.theirs))} {pace.mine <= pace.theirs ? 'menos' : 'más'}</b> que en {prevName} a esta altura.</>
+            ) : (<>Llevas <b className="num">{fmt(pace.mine)}</b> gastados.</>)}
+            {pace.proj != null && <> A este ritmo cerrarías cerca de <b className="num">{fmt(pace.proj)}</b>.</>}
+          </p>
+          <Pace cur={pace.cur} prev={pace.prevCum} days={pace.dim} proj={pace.proj} label={monthName(month)} prevLabel={prevName} />
+          <Legend items={[{ label: monthName(month), color: 'var(--expense)' }, { label: prevName, color: 'var(--muted)', dash: true }, ...(pace.proj != null ? [{ label: 'Proyección', color: 'var(--text-2)', dash: true }] : [])]} />
+        </>
+      ) : <Empty Icon={TrendingUp} title="Aún no hay ritmo que mostrar">{month > now ? 'Este mes todavía no empieza.' : 'Cuando registres gastos este mes, aquí verás si vas más rápido o más lento que el anterior.'}</Empty>,
+    },
+    meses: {
+      sub: 'Ingresos y gastos de los últimos 6 meses · toca un mes para verlo',
+      table: { head: ['Mes', 'Ingresos', 'Gastos', 'Balance'], rows: flow.map(f => [monthTitle(f.ym), fmt(f.inc), fmt(f.exp), fmtSigned(f.inc - f.exp)]) },
+      body: (
+        <>
           <Columns data={flow.map(f => ({ key: f.ym, label: monthShort(f.ym), values: [f.inc, f.exp], bal: f.inc - f.exp }))}
             series={[{ name: 'Ingresos', color: 'var(--income)' }, { name: 'Gastos', color: 'var(--expense)' }]}
             selected={month} onPick={setMonth} title={d => monthTitle(d.key)} />
           <Legend items={[{ label: 'Ingresos', color: 'var(--income)' }, { label: 'Gastos', color: 'var(--expense)' }]} />
-        </ChartPanel>
-
-        <ChartPanel className="rise" style={{ '--i': 7 }} title="Tu semana tipo" sub="Gasto promedio por día de la semana · 3 meses"
-          table={{ head: ['Día', 'Promedio'], rows: week.avg.map((v, i) => [WEEKDAYS[i], fmt(v)]) }}>
-          {Math.max(...week.avg) > 0 ? (
-            <>
-              <p className="insight">Los <b>{WEEKDAYS[week.top].toLowerCase()}</b> son tus días más caros: <b className="num">{fmt(week.avg[week.top])}</b> en promedio.</p>
-              <Columns data={week.avg.map((v, i) => ({ key: i, label: WEEKDAYS[i].slice(0, 3), values: [v] }))}
-                series={[{ name: 'Promedio', color: 'var(--brass)' }]} selected={week.top} height={190} title={d => WEEKDAYS[d.key]} />
-            </>
-          ) : <Empty Icon={ReceiptText} title="Aún no hay suficiente historia">Con unos días de gastos verás qué día de la semana pesa más.</Empty>}
-        </ChartPanel>
-
-      </div>
-
-      {/* Calendario + últimos movimientos */}
-      <div className="grid g12">
-        <ChartPanel className="rise" style={{ '--i': 6 }} title="Calendario de gasto" sub={`${monthTitle(month)} · más claro = más gastado`}
-          table={{ head: ['Día', 'Gastado'], rows: pace.daily.map((v, d) => [d + 1, fmt(v)]) }}>
+        </>
+      ),
+    },
+    dias: {
+      sub: 'Qué días gastas más · más intenso = más gastado',
+      table: { head: ['Día', 'Gastado'], rows: pace.daily.map((v, d) => [d + 1, fmt(v)]) },
+      body: (
+        <>
           <Calendar ym={month} daily={pace.daily} />
-        </ChartPanel>
-        <section className="panel rise" style={{ '--i': 8 }}>
-          <div className="panel-h"><h3>Últimos movimientos</h3><span className="spacer" /><button className="btn btn-ghost btn-sm" onClick={() => goTo('movimientos', {})}>Ver todos</button></div>
-          {recent.length === 0 ? <Empty Icon={ReceiptText} title="Sin movimientos">Usa el botón + para anotar el primero.</Empty> : (
-            <div className="txlist">
-              {recent.map((t, i) => <TxRow key={t.id} i={i} tx={t} cat={getCat(t.type, t.category)} account={accounts.find(a => a.id === t.account)} onEdit={onEdit} onDelete={onDelete} />)}
+          {Math.max(...week.avg) > 0 && (
+            <div className="weekbox">
+              <p className="insight">Los <b>{WEEKDAYS[week.top].toLowerCase()}</b> son tus días más caros: <b className="num">{fmt(week.avg[week.top])}</b> en promedio (últimos 3 meses).</p>
+              <Columns data={week.avg.map((v, i) => ({ key: i, label: WEEKDAYS[i].slice(0, 3), values: [v] }))}
+                series={[{ name: 'Promedio', color: 'var(--brass)' }]} selected={week.top} height={170} title={d => WEEKDAYS[d.key]} />
             </div>
           )}
+        </>
+      ),
+    },
+  }
+  const A = analysis[chart] || analysis.ritmo
+
+  return (
+    <div className="view">
+      <header className="pagehead rise"><div><h1>Inicio</h1><p>Así va tu dinero hoy.</p></div></header>
+
+      {noData && (
+        <div className="panel rise" style={{ '--i': 0, marginBottom: 16 }}>
+          <Empty Icon={Wallet} title="Empieza anotando tu primer movimiento"
+            action={<button className="btn btn-brass" onClick={onAdd}>Registrar gasto o ingreso</button>}>
+            Anota lo que te entra y lo que gastas. Con eso verás cuánto tienes, en qué se va y cómo vas frente al mes pasado.
+          </Empty>
+        </div>
+      )}
+
+      <div className="home-top">
+        {/* El número principal: cuánto tienes. Lo demás, plegado. */}
+        <section className="panel hero rise" style={{ '--i': 1 }} aria-labelledby="hero-h">
+          <span className="hero-lbl" id="hero-h">{isGlobal ? 'Tienes en total' : `Te quedó en ${monthName(month)}`}</span>
+          <b className={`display hero-num ${B.bal < 0 ? 'neg' : ''}`}><Money value={B.bal} /></b>
+          <p className="hero-sub">
+            {cardOwn > 0
+              ? <>Después de pagar la tarjeta te quedan <b className={`num ${withCard < 0 ? 'neg' : ''}`}>{fmtSigned(withCard)}</b></>
+              : 'No debes nada en la tarjeta.'}
+          </p>
+          {saved !== null && <span className={`delta ${saved >= 0 ? 'good' : 'bad'}`}><PiggyBank aria-hidden="true" />{saved >= 0 ? `Ahorraste el ${saved}% de lo que entró` : 'Gastaste más de lo que entró'}</span>}
+
+          <details className="disclose">
+            <summary>Ver cómo se calcula<ChevronDown aria-hidden="true" /></summary>
+            <div className="disclose-body">
+              <Seg full label="Qué contar" value={mode} onChange={setMode}
+                options={[{ value: 'global', label: 'Todo el tiempo' }, { value: 'month', label: `Solo ${monthName(month)}` }]} />
+              <div className="ledger">
+                <div className="lrow"><span className="lbl">Entró</span><i className="leader" /><span className="val num pos">+{fmt(B.inc)}</span></div>
+                <div className="lrow"><span className="lbl">Salió</span><i className="leader" />
+                  {!isGlobal && expDelta !== null && <span className={`delta ${expDelta <= 0 ? 'good' : 'bad'}`}>{expDelta <= 0 ? <TrendingDown aria-hidden="true" /> : <TrendingUp aria-hidden="true" />}{Math.abs(expDelta)}% vs {prevName}</span>}
+                  <span className="val num neg">−{fmt(B.exp)}</span></div>
+                <div className="lrow total"><span className="lbl">Tienes</span><i className="leader" /><span className={`val num ${B.bal >= 0 ? 'pos' : 'neg'}`}>{fmtSigned(B.bal)}</span></div>
+                <div className="lrow"><span className="lbl">{debtNow ? 'Debes en la tarjeta (solo lo tuyo)' : 'Compraste con tarjeta (solo lo tuyo)'}</span><i className="leader" /><span className="val num neg">−{fmt(cardOwn)}</span></div>
+                <div className="lrow total"><span className="lbl">Te quedan después de la tarjeta</span><i className="leader" /><span className={`val num ${withCard >= 0 ? 'pos' : 'neg'}`}>{fmtSigned(withCard)}</span></div>
+              </div>
+              <p className="muted small">{isGlobal ? 'Todo lo que ha entrado menos todo lo que ha salido, desde el primer movimiento.' : `Solo los ingresos y gastos de ${monthTitle(month)}.`}</p>
+            </div>
+          </details>
         </section>
+
+        <div className="home-aside">
+          <button className="panel cardsum rise" style={{ '--i': 2 }} onClick={() => (card ? goTo('tarjeta') : onSetupCard())}>
+            <span className="cw-ico" aria-hidden="true"><CreditCard /></span>
+            {!card ? (
+              <span className="cardsum-txt">
+                <b>Controla tu tarjeta de crédito</b>
+                <small>Pon tu día de corte y de pago para saber cuánto pagas tú.</small>
+              </span>
+            ) : nextDue ? (
+              <span className="cardsum-txt">
+                <small>Tarjeta · pagas el {dayShort(nextDue.pay)}</small>
+                <b className="display num"><Money value={nextDue.own} /></b>
+                <small className={diffDays(today(), nextDue.pay) < 0 ? 'neg' : 'warn'}>{diffDays(today(), nextDue.pay) < 0 ? 'Vencido ' : 'Vence '}{relDays(diffDays(today(), nextDue.pay))}</small>
+              </span>
+            ) : (
+              <span className="cardsum-txt">
+                <small>Tarjeta al día · cierra {relDays(co.daysToCut)}</small>
+                <b className="display num"><Money value={co.open.own} /></b>
+                <small>llevas en este ciclo (solo lo tuyo)</small>
+              </span>
+            )}
+            <ChevronRight className="chev" aria-hidden="true" />
+          </button>
+
+          {accounts.length > 0 && (
+            <section className="panel rise" style={{ '--i': 3 }} aria-labelledby="where-h">
+              <div className="panel-h"><h3 id="where-h">Tus cuentas</h3><span className="spacer" />
+                <button className="btn btn-ghost btn-sm" onClick={() => goTo('movimientos')}>Ver todo<ArrowRight aria-hidden="true" /></button>
+              </div>
+              <div className="accstrip">
+                {accounts.map(a => (
+                  <button key={a.id} className="acccard" style={{ '--ac': a.color }} onClick={() => goTo('movimientos', { acc: a.id })} aria-label={`${a.name}: ${fmtSigned(balances[a.id] || 0)}. Ver sus movimientos`}>
+                    <span className="acccard-h"><i className="dot" style={{ background: a.color }} aria-hidden="true" />{a.name}</span>
+                    <b className={`num ${(balances[a.id] || 0) < 0 ? 'neg' : ''}`}>{fmtSigned(balances[a.id] || 0)}</b>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
       </div>
+
+      {/* Tu mes: en qué se fue y cómo vas */}
+      <div className="sechead rise" style={{ '--i': 4 }}>
+        <h2>Tu mes</h2>
+        <MonthSwitch month={month} setMonth={setMonth} />
+      </div>
+
+      <div className="grid g2">
+        <ChartPanel className="rise" style={{ '--i': 5 }} title="¿En qué se fue el dinero?" sub={cats.length ? `${fmt(T.exp)} en ${cats.length} categoría${cats.length !== 1 ? 's' : ''}` : ''}
+          table={{ head: ['Categoría', 'Gastado', '% del total'], rows: cats.map(c => [c.name, fmt(c.value), Math.round((c.value / T.exp) * 100) + '%']) }}>
+          {cats.length === 0 ? (
+            <Empty Icon={ReceiptText} title={`Sin gastos en ${monthName(month)}`}>Cuando registres gastos verás aquí en qué categorías se va tu plata.</Empty>
+          ) : (
+            <>
+              <div className={allCats ? 'donut-row' : ''}>
+                {allCats && <Donut data={cats} total={T.exp} active={active} setActive={setActive} onPick={id => goTo('movimientos', { cat: id, type: 'expense', month })} />}
+                <ol className="rank">
+                  {shown.map(c => (
+                    <li key={c.id}>
+                      <button onPointerEnter={() => setActive(c.id)} onPointerLeave={() => setActive(null)} onFocus={() => setActive(c.id)} onBlur={() => setActive(null)}
+                        onClick={() => goTo('movimientos', { cat: c.id, type: 'expense', month })} className={active && active !== c.id ? 'dim' : ''}
+                        aria-label={`${c.name}: ${fmt(c.value)}, ${Math.round((c.value / T.exp) * 100)}% del gasto. Ver movimientos`}>
+                        <span className="rank-top"><i style={{ background: c.color }} />{c.name}<em className="num">{fmt(c.value)}</em></span>
+                        <span className="rank-bar"><b style={{ width: `${(c.value / cats[0].value) * 100}%`, background: c.color }} /></span>
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+              <button className="btn btn-ghost more-btn" onClick={() => setAllCats(v => !v)} aria-expanded={allCats}>
+                {allCats ? 'Ver menos' : cats.length > 3 ? `Ver las ${cats.length} categorías y el gráfico` : 'Ver el gráfico'}
+                <ChevronDown aria-hidden="true" style={{ transform: allCats ? 'rotate(180deg)' : 'none' }} />
+              </button>
+            </>
+          )}
+        </ChartPanel>
+
+        <ChartPanel className="rise" style={{ '--i': 6 }} title="Análisis" sub={A.sub} table={A.table}
+          top={<Tabs label="Tipo de análisis" value={chart} onChange={setChart} options={CHARTS} />}>
+          <div role="tabpanel" key={chart}>{A.body}</div>
+        </ChartPanel>
+      </div>
+
+      <section className="panel rise" style={{ '--i': 7 }} aria-labelledby="recent-h">
+        <div className="panel-h"><h3 id="recent-h">Últimos movimientos</h3><span className="spacer" />{recent.length > 0 && <button className="btn btn-ghost btn-sm" onClick={() => goTo('movimientos', {})}>Ver todos<ArrowRight aria-hidden="true" /></button>}</div>
+        {recent.length === 0 ? (
+          <Empty Icon={ReceiptText} title="Todavía no hay movimientos" action={<button className="btn btn-brass" onClick={onAdd}>Registrar el primero</button>}>
+            Aquí verás lo último que entró o salió.
+          </Empty>
+        ) : (
+          <div className="txlist">
+            {recent.map((t, i) => <TxRow key={t.id} i={i} tx={t} cat={getCat(t.type, t.category)} account={accounts.find(a => a.id === t.account)} onEdit={onEdit} onDelete={onDelete} />)}
+          </div>
+        )}
+      </section>
     </div>
   )
 }
-
