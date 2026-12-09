@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
-import App from './App'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import SignIn from './SignIn'
 import { Brand } from './components/ui'
 import { authClient, loadState, saveState, signOutHard, Unauthorized } from './auth'
@@ -9,6 +8,11 @@ import { DEFAULT_CATS, ld, sv } from './finance'
 const EMPTY = { tx: [], budgets: [], cats: DEFAULT_CATS, card: null, cardTx: [], cardPaid: {}, owedArchived: {}, accounts: [], transfers: [] }
 
 const Splash = () => <div className="splash"><Brand size={44} /></div>
+
+// La app va en su propio archivo: la pantalla de entrada no espera a bajarla. Empieza a bajar ya, en paralelo
+// con la consulta de sesión, así quien ya entró tampoco espera de más.
+const appChunk = import('./App')
+const App = lazy(() => appChunk)
 
 export default function Root() {
   const { data, isPending } = authClient.useSession()
@@ -77,5 +81,5 @@ function UserApp({ uid, user }) {
     await signOutHard()
   }
 
-  return initial ? <App key={rev} user={user} initial={initial} onChange={onChange} onSignOut={onSignOut} /> : <Splash />
+  return initial ? <Suspense fallback={<Splash />}><App key={rev} user={user} initial={initial} onChange={onChange} onSignOut={onSignOut} /></Suspense> : <Splash />
 }
