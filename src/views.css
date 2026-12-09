@@ -102,7 +102,7 @@
 .wave-b{animation-duration:8s;animation-direction:reverse}
 .bubble{animation:bubble 4s ease-in infinite;opacity:0}
 .drip{transform-box:fill-box;animation:drip 2s ease-in-out infinite}
-.glasses.paused :is(.wave,.bubble,.drip){animation-play-state:paused}
+.glasses.paused :is(.wave,.bubble,.drip),.app:has(dialog[open]) .glasses :is(.wave,.bubble,.drip){animation-play-state:paused}   /* también detrás de una hoja abierta */
 .glass.over .glass-amt{color:var(--expense)}
 
 /* ─── PRESUPUESTO ──────────────────────────────────────────────────────────── */

@@ -61,7 +61,7 @@ h1,h2,h3{font-weight:600;letter-spacing:-.01em}
 /* ─── MOVIMIENTO ───────────────────────────────────────────────────────────── */
 @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes fade{from{opacity:0}to{opacity:1}}
-@keyframes sheetUp{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+@keyframes sheetUp{from{transform:translateY(100%)}to{transform:none}}   /* hoja inferior: sube desde el borde, sin fundido (solo transform: lo más barato para la GPU) */
 @keyframes sheetIn{from{transform:translateY(14px) scale(.97);opacity:0}to{transform:none;opacity:1}}
 @keyframes toastIn{from{transform:translateY(20px) scale(.96);opacity:0}to{transform:none;opacity:1}}
 @keyframes wave{to{transform:translateX(-50%)}}
@@ -391,6 +391,7 @@ dialog.sheet{
 .sheet-in{padding:0 20px}
 dialog.sheet[open]{animation:sheetUp .45s var(--ease)}
 dialog.sheet::backdrop{background:rgba(5,6,8,.62);backdrop-filter:blur(4px);animation:fade .3s}
+@media (pointer:coarse){dialog.sheet::backdrop{backdrop-filter:none;background:rgba(5,6,8,.74)}}   /* en celulares y tablets el desenfoque de pantalla completa es de lo más caro para la GPU: fondo más oscuro en su lugar */
 .sheet-top{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:8px 0 14px;touch-action:none;cursor:grab}
 .sheet .grab{grid-column:1/-1;width:44px;height:5px;border-radius:9px;background:var(--line-2);margin:0 auto 6px}
 .sheet h2{font-family:var(--sans);font-weight:600;font-size:1.4rem;letter-spacing:-.02em;line-height:1.2}

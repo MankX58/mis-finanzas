@@ -152,15 +152,18 @@ function useThumb(value) {
   useLayoutEffect(() => {
     const box = ref.current
     if (!box) return
+    let raf = 0
     const place = () => {
       const on = box.querySelector('[aria-selected=true],[aria-pressed=true]')
       box.classList.toggle('has-thumb', !!on)
-      if (!on) return
+      // Dentro de una hoja que aún no se abre todo mide 0: se coloca cuando se vea, y recién ahí se activa la animación
+      // (si no, la píldora crecía desde 0 con una transición de ancho mientras la hoja subía).
+      if (!on || !on.offsetWidth) return
       box.style.setProperty('--tx', on.offsetLeft + 'px')
       box.style.setProperty('--tw', on.offsetWidth + 'px')
+      raf ||= requestAnimationFrame(() => box.classList.add('thumb-ready'))
     }
     place()
-    const raf = requestAnimationFrame(() => box.classList.add('thumb-ready'))
     const ro = new ResizeObserver(place)
     ro.observe(box)
     box.querySelectorAll('button').forEach(b => ro.observe(b))
