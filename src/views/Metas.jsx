@@ -19,12 +19,12 @@ function Finished({ label, children }) {
   )
 }
 
-/** Metas: lo que estás juntando (la plata sigue en tus cuentas) y lo que te falta por pagar. */
+/** Planes: lo que estás juntando (la plata sigue en tus cuentas) y lo que te falta por pagar. */
 export default function Metas({ tx, debts, goals, balance, view, setView, fresh, onNewGoal, onGoal, onNewDebt, onDebt }) {
   const isDebts = view === 'deudas'
   return (
     <div className="view">
-      <MonthHead title="Metas" sub="Lo que estás juntando y lo que te falta por pagar.">
+      <MonthHead title="Planes" sub="Lo que estás juntando y lo que te falta por pagar.">
         <button className="btn btn-brass hide-m" onClick={isDebts ? onNewDebt : onNewGoal}><Plus aria-hidden="true" />{isDebts ? 'Nueva deuda' : 'Nueva meta'}</button>
       </MonthHead>
       <div className="rise" style={{ '--i': 1 }}>

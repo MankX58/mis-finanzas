@@ -92,6 +92,7 @@ h1,h2,h3{font-weight:600;letter-spacing:-.01em}
 .tabs::before{top:4px;bottom:4px;border-radius:10px}
 .has-thumb::before{opacity:1}
 .thumb-ready::before{transition:transform .38s var(--snap),width .38s var(--snap)}
+.folding .thumb-ready::before,.folding .nav:not(.mini) .nav-ico{transition:none}   /* al contraer o abrir la barra: la píldora cambia de ancho con todo lo demás, y la del ícono activo se va con la copia que se apaga */
 .seg button,.tabs button{position:relative;z-index:1}
 .has-thumb button[aria-pressed=true],.has-thumb button[aria-selected=true]{background:transparent;box-shadow:none}
 

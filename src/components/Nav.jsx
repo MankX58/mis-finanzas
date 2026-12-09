@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { House, ReceiptText, CreditCard, Target, PiggyBank, Settings, Plus, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { House, ReceiptText, CreditCard, Target, Milestone, Settings, Plus, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { Brand, Money } from './ui'
 import { ld, sv } from '../finance'
 
@@ -9,7 +9,7 @@ export const TABS = [
   { id: 'movimientos', label: 'Movimientos', Icon: ReceiptText },
   { id: 'tarjeta',     label: 'Tarjeta',     Icon: CreditCard },
   { id: 'presupuesto', label: 'Presupuesto', Icon: Target },
-  { id: 'metas',       label: 'Metas',       Icon: PiggyBank },   // ahorros y deudas propias
+  { id: 'metas',       label: 'Planes',      Icon: Milestone },   // plan de ahorro (metas) y plan de pagos (deudas propias)
   { id: 'ajustes',     label: 'Ajustes',     Icon: Settings },   // en móvil se abre desde el avatar de arriba
 ]
 
@@ -30,9 +30,11 @@ function foldNav(nav, apply) {
   const from = [...nav.querySelectorAll(SLIDE)].map(box)
   const edge = box(nav).right + (parseFloat(getComputedStyle(nav, '::before').translate) || 0)
   const w0 = nav.offsetWidth, v0 = view && box(view).left
+  const o0 = folding ? +getComputedStyle(nav.querySelector('.nav-lbl')).opacity : 1   // lo que iba apareciendo sigue desde ahí
   folding?.stop()
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return apply()
   const ghost = nav.cloneNode(true)
+  app.classList.add('folding')
   apply()
 
   const to = [...nav.querySelectorAll(SLIDE)], toBox = to.map(box), d = edge - box(nav).right, vd = view ? v0 - box(view).left : 0
@@ -55,12 +57,13 @@ function foldNav(nav, apply) {
   to.forEach((el, i) => {
     const a = from[i], b = toBox[i]
     if (!a?.width || !b.width) return
-    run(el, { translate: [`${a.left + a.width / 2 - b.left - b.width / 2}px ${a.top + a.height / 2 - b.top - b.height / 2}px`, '0 0'], scale: [a.width / b.width, 1] })
+    // con transform y no con translate/scale: en un SVG esas dos no van al compositor y se recalculan en cada cuadro
+    run(el, { transform: [`translate(${a.left + a.width / 2 - b.left - b.width / 2}px,${a.top + a.height / 2 - b.top - b.height / 2}px) scale(${a.width / b.width})`, 'none'] })
   })
   for (const el of nav.querySelectorAll(FADE)) if (el.getClientRects().length) run(el, { opacity: [0, 1] }, { duration: T * .6, delay: T * .2, easing: 'ease-out', fill: 'backwards' })
-  run(wrap, { opacity: [1, 0] }, { duration: T * .45, easing: 'ease-out', fill: 'forwards' })
+  run(wrap, { opacity: [o0, 0] }, { duration: T * .45, easing: 'ease-out', fill: 'forwards' })
 
-  const stop = () => { anims.forEach(a => a.cancel()); wrap.remove(); nav.style.overflow = ''; app.style.overflowX = '' }
+  const stop = () => { anims.forEach(a => a.cancel()); wrap.remove(); nav.style.overflow = ''; app.style.overflowX = ''; app.classList.remove('folding') }
   folding = { stop }
   Promise.all(anims.map(a => a.finished)).then(() => { if (folding?.stop === stop) { stop(); folding = null } }, () => {})
 }
