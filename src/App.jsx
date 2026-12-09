@@ -8,7 +8,7 @@ import Movimientos from './views/Movimientos'
 import Tarjeta from './views/Tarjeta'
 import Presupuesto from './views/Presupuesto'
 import Ajustes from './views/Ajustes'
-import { thisMonth, monthTotals, peopleSummary, personKey, setPersonCycleSettled, accountBalances, dayShort, fmt, today } from './finance'
+import { thisMonth, monthTotals, peopleSummary, personKey, setPersonCycleSettled, accountBalances, cardOverview, dayShort, fmt, today } from './finance'
 
 const NO_FILTERS = { q: '', type: '', cat: '', month: '', acc: '' }
 // La pestaña vive en la URL (#tarjeta…): el botón Atrás de Android vuelve a la anterior en vez de cerrar la app.
@@ -64,6 +64,11 @@ export default function App({ user, initial, onChange, onSignOut }) {
   const canonWho = w => people.find(p => p.key === personKey(w))?.name || w   // «mamá» y «Mamá» son la misma persona
   const balance = useMemo(() => monthTotals(tx, '').bal, [tx]) // saldo total, todos los meses
   const balances = useMemo(() => accountBalances(accounts, tx, transfers), [accounts, tx, transfers])
+  const brandShare = useMemo(() => {                 // el logo vive: su corte es la parte de otros en el ciclo abierto
+    if (!card) return undefined
+    const { own, ext } = cardOverview(card, cardTx, cardPaid).open
+    return own + ext ? ext / (own + ext) : undefined
+  }, [card, cardTx, cardPaid])
   const unassigned = useMemo(() => tx.filter(t => !accounts.some(a => a.id === t.account)).length, [tx, accounts])
 
   const say = (msg, undo) => {
@@ -252,13 +257,13 @@ export default function App({ user, initial, onChange, onSignOut }) {
     <div className="app">
       {/* Header móvil: marca a la izquierda, tu cuenta (ajustes) a la derecha */}
       <header className="topbar">
-        <Brand size={36} />
+        <Brand size={36} share={brandShare} />
         <div className="topbar-name"><b>Mis Finanzas</b><small>Dinero y tarjeta</small></div>
         <button className="me-btn" onClick={() => setTab(tab === 'ajustes' ? 'resumen' : 'ajustes')} aria-label="Tu cuenta y ajustes" aria-pressed={tab === 'ajustes'}>
           <Avatar user={user} size={36} />
         </button>
       </header>
-      <Nav active={tab} onChange={setTab} onAdd={addAction.run} addLabel={addAction.label} balance={balance} />
+      <Nav active={tab} onChange={setTab} onAdd={addAction.run} addLabel={addAction.label} balance={balance} brandShare={brandShare} />
 
       {page}
 

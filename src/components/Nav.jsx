@@ -11,7 +11,7 @@ export const TABS = [
 ]
 
 /** Una sola barra que cambia de forma: inferior con botón flotante (móvil), riel (tablet) o lateral (PC). */
-export default function Nav({ active, onChange, onAdd, addLabel, balance }) {
+export default function Nav({ active, onChange, onAdd, addLabel, balance, brandShare }) {
   const ref = useRef(null)
 
   // indicador deslizante (solo se ve en la barra lateral de escritorio)
@@ -45,7 +45,7 @@ export default function Nav({ active, onChange, onAdd, addLabel, balance }) {
 
   return (
     <nav className="nav" ref={ref} aria-label="Principal">
-      <div className="nav-brand"><Brand /><span><b>Mis Finanzas</b><small>Dinero y tarjeta</small></span></div>
+      <div className="nav-brand"><Brand share={brandShare} /><span><b>Mis Finanzas</b><small>Dinero y tarjeta</small></span></div>
       <div className="nav-add">
         <button className="btn-add" onClick={onAdd} aria-label={addLabel} title={addLabel}><Plus aria-hidden="true" /><span className="nav-add-label" aria-hidden="true">{addLabel}</span></button>
       </div>

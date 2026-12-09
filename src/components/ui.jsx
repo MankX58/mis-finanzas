@@ -4,15 +4,18 @@ import { fmt } from '../finance'
 
 const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
-export function Brand({ size = 34 }) {
+/** Logo «Corte»: la cuenta partida en dos. La parte grande la pagas tú; la que se aparta es de otros.
+ *  `share` (0,15–0,6) es la parte de otros: en la app sigue el ciclo abierto de la tarjeta. */
+export function Brand({ size = 34, share = 0.36 }) {
   const id = 'bm' + useId().replace(/:/g, '')      // id único: dos logos con el mismo id rompen el degradado si uno está oculto
+  const x = 7 + 40 * (1 - Math.min(Math.max(share || 0, 0.15), 0.6)), cl = x.toFixed(2), cr = (x + 10).toFixed(2)
+  const notch = 'A6.2 6.2 0 0 0'                     // muesca de la perforación, centrada en el corte
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
+    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
       <defs><linearGradient id={id} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f6c970"/><stop offset="1" stopColor="#d4912b"/></linearGradient></defs>
-      <rect width="32" height="32" rx="10" fill={`url(#${id})`}/>
-      <path d="M7 23h18" stroke="#1b1305" strokeOpacity=".35" strokeWidth="1.6" strokeLinecap="round" strokeDasharray="0.1 3.4"/>
-      <path d="M8 19.5l5-5.5 4 3.2 6.5-8" fill="none" stroke="#1b1305" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/>
-      <circle cx="23.5" cy="9.2" r="2" fill="#1b1305"/>
+      <rect width="64" height="64" rx="18" fill={`url(#${id})`}/>
+      <path fill="#1b1305" d={`M12 17H${cl}V28.33${notch} ${cl} 35.67V47H12a5 5 0 0 1-5-5V22a5 5 0 0 1 5-5z`}/>
+      <path fill="#1b1305" fillOpacity=".42" d={`M${cr} 17H52a5 5 0 0 1 5 5v20a5 5 0 0 1-5 5H${cr}V35.67${notch} ${cr} 28.33z`}/>
     </svg>
   )
 }
