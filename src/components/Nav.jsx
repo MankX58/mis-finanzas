@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { House, ReceiptText, CreditCard, Target, PiggyBank, Settings, Plus, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { Brand, Money } from './ui'
 import { ld, sv } from '../finance'
@@ -12,12 +13,68 @@ export const TABS = [
   { id: 'ajustes',     label: 'Ajustes',     Icon: Settings },   // en móvil se abre desde el avatar de arriba
 ]
 
+// ─── Contraer y abrir la barra lateral con movimiento ───
+// El diseño cambia una sola vez (como antes) y el paso de una forma a la otra se anima solo con transform y
+// opacidad (FLIP): el navegador lo mueve sin volver a diseñar ni dibujar la página en cada cuadro, así va fluido
+// aun sin GPU. El borde de la barra y el contenido se deslizan juntos; los íconos van de su lugar viejo al nuevo;
+// lo que cambia de forma se funde (una copia de la forma vieja se apaga encima, recortada por el borde).
+const SLIDE = '.nav-brand > :first-child, .nav-fold, .nav-ico svg'
+const FADE = '.nav-brand span, .nav-add, .nav-lbl, .nav-kbd, .nav-ind, .nav-foot'
+const T = 400, EASE = 'cubic-bezier(.22,1,.36,1)'   // la curva de --snap: asienta sin rebotar
+let folding = null
+
+function foldNav(nav, apply) {
+  const box = el => el.getBoundingClientRect()
+  const app = nav.parentElement, view = app.querySelector('.main .view')
+  // dónde se ve todo ahora (si se toca a mitad de camino, sigue desde ahí)
+  const from = [...nav.querySelectorAll(SLIDE)].map(box)
+  const edge = box(nav).right + (parseFloat(getComputedStyle(nav, '::before').translate) || 0)
+  const w0 = nav.offsetWidth, v0 = view && box(view).left
+  folding?.stop()
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return apply()
+  const ghost = nav.cloneNode(true)
+  apply()
+
+  const to = [...nav.querySelectorAll(SLIDE)], toBox = to.map(box), d = edge - box(nav).right, vd = view ? v0 - box(view).left : 0
+  const anims = [], run = (el, kf, o) => anims.push(el.animate(kf, { duration: T, easing: EASE, ...o }))
+  const wrap = document.createElement('div')
+  wrap.className = 'nav-ghost'; wrap.inert = true; wrap.setAttribute('aria-hidden', 'true'); wrap.style.width = edge + 'px'
+  ghost.removeAttribute('aria-label'); ghost.style.width = w0 + 'px'
+  ghost.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'))
+  wrap.append(ghost); document.body.append(wrap)
+
+  if (d > 0) {          // contraer: el borde se cierra y recorta la forma vieja mientras se apaga
+    run(nav, { translate: [`${d}px`, '0'] }, { pseudoElement: '::before' })
+    run(wrap, { translate: ['0', `${-d}px`] }); run(ghost, { translate: ['0', `${d}px`] })
+  } else if (d < 0) {   // abrir: el borde se abre y va descubriendo la barra nueva, que no se mueve
+    nav.style.overflow = 'clip'
+    run(nav, { translate: [`${d}px`, '0'] })
+    for (const el of nav.children) run(el, { translate: [`${-d}px`, '0'] })
+  }
+  if (vd) { app.style.overflowX = 'clip'; run(view, { translate: [`${vd}px`, '0'] }) }   // recorta solo lo que se sale por la derecha (sin barra de desplazamiento)
+  to.forEach((el, i) => {
+    const a = from[i], b = toBox[i]
+    if (!a?.width || !b.width) return
+    run(el, { translate: [`${a.left + a.width / 2 - b.left - b.width / 2}px ${a.top + a.height / 2 - b.top - b.height / 2}px`, '0 0'], scale: [a.width / b.width, 1] })
+  })
+  for (const el of nav.querySelectorAll(FADE)) if (el.getClientRects().length) run(el, { opacity: [0, 1] }, { duration: T * .6, delay: T * .2, easing: 'ease-out', fill: 'backwards' })
+  run(wrap, { opacity: [1, 0] }, { duration: T * .45, easing: 'ease-out', fill: 'forwards' })
+
+  const stop = () => { anims.forEach(a => a.cancel()); wrap.remove(); nav.style.overflow = ''; app.style.overflowX = '' }
+  folding = { stop }
+  Promise.all(anims.map(a => a.finished)).then(() => { if (folding?.stop === stop) { stop(); folding = null } }, () => {})
+}
+
 /** Una sola barra que cambia de forma: inferior con botón flotante (móvil), riel (tablet) o lateral (PC). */
 export default function Nav({ active, onChange, onAdd, addLabel, balance, brandShare }) {
   const ref = useRef(null)
   // En PC la barra lateral se puede contraer al riel de iconos (el mismo de la tablet). Se recuerda en este navegador.
   const [mini, setMiniState] = useState(() => ld('mf_nav_mini', false))
-  const setMini = v => { setMiniState(v); sv('mf_nav_mini', v) }
+  const setMini = v => {
+    const apply = () => { flushSync(() => setMiniState(v)); sv('mf_nav_mini', v) }
+    if (ref.current && matchMedia('(min-width:1080px)').matches) foldNav(ref.current, apply)
+    else apply()
+  }
   const miniRef = useRef(mini)
   miniRef.current = mini
 

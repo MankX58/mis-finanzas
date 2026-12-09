@@ -61,7 +61,6 @@ h1,h2,h3{font-weight:600;letter-spacing:-.01em}
 /* ─── MOVIMIENTO ───────────────────────────────────────────────────────────── */
 @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes fade{from{opacity:0}to{opacity:1}}
-@keyframes navIn{from{opacity:0}to{opacity:1}}
 @keyframes sheetUp{from{transform:translateY(100%)}to{transform:none}}   /* hoja inferior: sube desde el borde, sin fundido (solo transform: lo más barato para la GPU) */
 @keyframes sheetIn{from{transform:translateY(14px) scale(.97);opacity:0}to{transform:none;opacity:1}}
 @keyframes toastIn{from{transform:translateY(20px) scale(.96);opacity:0}to{transform:none;opacity:1}}
@@ -193,8 +192,8 @@ h1,h2,h3{font-weight:600;letter-spacing:-.01em}
   .nav-add button:hover{transform:translateY(-2px)}
   .main{padding:34px 28px 60px}
 }
-/* escritorio: barra lateral con etiquetas. Contraída (.mini) vuelve al riel de la tablet: cambia de golpe, sin animar
-   el ancho (animarlo rehace el diseño de toda la página en cada cuadro). */
+/* escritorio: barra lateral con etiquetas. Contraída (.mini) vuelve al riel de la tablet. El paso de una a otra lo anima
+   foldNav (Nav.jsx) con transform y opacidad: animar el ancho rehace el diseño de toda la página en cada cuadro. */
 .nav .nav-fold{display:none}   /* .nav delante: .icon-btn, más abajo, la volvía a mostrar en la tablet */
 @media (min-width:1080px){
   .nav .nav-fold{display:inline-grid;flex:none;width:36px;height:36px;margin:0 -6px 0 auto;border-radius:10px}
@@ -202,9 +201,18 @@ h1,h2,h3{font-weight:600;letter-spacing:-.01em}
   .nav.mini .nav-brand{flex-direction:column;align-items:center;gap:10px}
   .nav.mini .nav-fold{margin:0}
   .nav.mini .nav-kbd{display:none}
-  .nav.mini>*{animation:navIn .25s var(--ease)}   /* al contraer o abrir, el contenido entra con un fundido corto (otro nombre: así se reinicia) */
+  /* el fondo y el borde van en ::before, anclado a la derecha y del ancho de la barra abierta: al contraer o abrir solo
+     se desliza (sin desenfoque detrás: aquí la barra no tapa nada y desenfocar en cada cuadro es caro sin GPU) */
+  .nav{background:none;backdrop-filter:none;-webkit-backdrop-filter:none;border-right:0}
+  .nav::before{content:'';position:absolute;z-index:-1;top:0;right:0;bottom:0;width:256px;pointer-events:none;
+    background:color-mix(in srgb,var(--ink-1) 92%,transparent);border-right:1px solid var(--line)}
+  .nav-ghost{position:fixed;z-index:41;left:0;top:0;height:100dvh;overflow:hidden;pointer-events:none}
+  .nav-ghost .nav{position:absolute;left:0;top:0}
+  .nav-ghost .nav::before{display:none}
+  .nav-ghost :is(.nav-brand > :first-child,.nav-fold,.nav-ico svg){visibility:hidden}   /* esos se deslizan en la barra real */
+  .nav-ghost *{animation:none!important;transition:none!important}
+  .app:has(.nav.mini) .toasts{left:100px}   /* el aviso se centra en el contenido también con la barra contraída */
   .nav:not(.mini){flex-basis:256px;padding:20px}
-  .nav:not(.mini)>*{animation:fade .25s var(--ease)}
   .nav:not(.mini) .nav-brand{justify-content:flex-start;gap:11px;align-items:center;padding:0 8px;margin-bottom:22px}
   .nav:not(.mini) .nav-brand span{display:flex;flex-direction:column;line-height:1.25}
   .nav-brand b{font-weight:600;font-size:.95rem}
