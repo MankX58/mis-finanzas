@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { CircleAlert, Trash2, Users, ArrowRight, ArrowDownRight, ArrowUpRight, ArrowLeftRight, CalendarDays } from 'lucide-react'
+import { CircleAlert, Trash2, Users, ArrowRight, ArrowDownRight, ArrowUpRight, ArrowLeftRight, CalendarDays, Minus, Pencil, Plus } from 'lucide-react'
 import { Sheet, MoneyInput, Seg } from './ui'
-import { SWATCHES, CARD_COLORS, ACCOUNT_COLORS, fmt, today, addDays, cycleOf, payDateOf, dayShort, relDays, diffDays, personKey } from '../finance'
+import { SWATCHES, CARD_COLORS, ACCOUNT_COLORS, fmt, today, addDays, cycleOf, payDateOf, dayShort, relDays, diffDays, personKey, debtStatus, goalPlan } from '../finance'
 
 const Err = ({ children }) => children ? <p className="err" role="alert"><CircleAlert size={15} />{children}</p> : null
 
@@ -92,7 +92,7 @@ function WhoField({ id, on, onToggle, who, setWho, people, title, sub, label }) 
 
 // ─── MOVIMIENTO ──────────────────────────────────────────────────────────────
 export function TxSheet({ open, onClose, tx, transfer, cats, accounts = [], people = [], onSave, onDelete, onSaveTransfer, onDeleteTransfer }) {
-  const title = transfer ? 'Editar movimiento entre cuentas' : tx ? 'Editar movimiento' : 'Registrar movimiento'
+  const title = transfer ? 'Editar movimiento entre cuentas' : tx?.debt ? (tx.type === 'income' ? 'Editar préstamo recibido' : 'Editar abono') : tx ? 'Editar movimiento' : 'Registrar movimiento'
   return (
     <Sheet open={open} onClose={onClose} title={title}>
       <TxForm tx={tx} transfer={transfer} cats={cats} accounts={accounts} people={people} onClose={onClose} onSave={onSave} onDelete={onDelete}
@@ -103,6 +103,7 @@ export function TxSheet({ open, onClose, tx, transfer, cats, accounts = [], peop
 function TxForm({ tx, transfer, cats, accounts, people, onClose, onSave, onDelete, onSaveTransfer, onDeleteTransfer }) {
   const hasAcc = accounts.length > 0
   const canTransfer = accounts.length >= 2 && !tx                 // un gasto ya guardado no se convierte en transferencia
+  const isDebt = !!tx?.debt                                        // abono o préstamo: sin tipo, categoría ni persona que elegir
   const [type, setType] = useState(transfer ? 'transfer' : tx?.type || 'expense')
   const [account, setAccount] = useState(tx ? tx.account || '' : lastAccount(accounts))
   const [from, setFrom] = useState(transfer?.from || accounts[0]?.id || '')
@@ -139,7 +140,8 @@ function TxForm({ tx, transfer, cats, accounts, people, onClose, onSave, onDelet
   const nameOf = id => accounts.find(a => a.id === id)?.name || '…'
   return (
     <form onSubmit={submit}>
-      {!transfer && <div className="field"><Seg full label="¿Qué vas a anotar?" value={type} onChange={changeType} options={types} /></div>}
+      {!transfer && !isDebt && <div className="field"><Seg full label="¿Qué vas a anotar?" value={type} onChange={changeType} options={types} /></div>}
+      {isDebt && <p className="hint">{type === 'income' ? 'Plata de un préstamo: suma a tu saldo, pero no cuenta como ingreso.' : 'Abono a una deuda: sale de tu saldo, pero no cuenta como gasto.'}</p>}
       {isTransfer && <p className="hint">Pasar plata de una cuenta a otra (por ejemplo, sacar efectivo del banco) no es gasto ni ingreso: solo cambia dónde está.</p>}
       <div className="field"><label htmlFor="tx-amt">¿Cuánto?</label><MoneyInput id="tx-amt" autoFocus value={amount} onChange={v => { setAmount(v); setErr('') }} /></div>
       {isTransfer ? (
@@ -150,14 +152,14 @@ function TxForm({ tx, transfer, cats, accounts, people, onClose, onSave, onDelet
         </>
       ) : (
         <>
-          <div className="field"><span className="lbl">{type === 'income' ? '¿De dónde vino?' : '¿En qué se fue?'}</span><CatPicker options={cats[type] || []} value={cat} onChange={setCat} /></div>
+          {!isDebt && <div className="field"><span className="lbl">{type === 'income' ? '¿De dónde vino?' : '¿En qué se fue?'}</span><CatPicker options={cats[type] || []} value={cat} onChange={setCat} /></div>}
           {hasAcc && <div className="field"><span className="lbl">{type === 'income' ? '¿A qué cuenta entra?' : '¿De qué cuenta sale?'}</span>
             <AccountPicker label="Cuenta" accounts={accounts} value={account} onChange={setAccount} /></div>}
         </>
       )}
       <DateField id="tx-date" value={date} onChange={setDate} />
       <div className="field"><label htmlFor="tx-note">Descripción <span className="muted">(opcional)</span></label><input id="tx-note" className="input" placeholder={isTransfer ? 'Ej: retiro en el cajero' : type === 'income' ? 'Ej: pago de la quincena' : 'Ej: almuerzo con el equipo'} value={note} onChange={e => setNote(e.target.value)} /></div>
-      {type === 'expense' && (
+      {type === 'expense' && !isDebt && (
         <WhoField id="tx-who" on={lend} onToggle={() => { setLend(v => !v); setErr('') }} who={who} setWho={v => { setWho(v); setErr('') }} people={people}
           title="Lo pagué por otra persona" sub="Sale de tu saldo, pero no cuenta como gasto tuyo. Cuando te pague, vuelve a tu saldo." label="¿Quién te lo debe?" />
       )}
@@ -366,3 +368,177 @@ function CardTxForm({ tx, card, cats, people, onClose, onSave, onDelete }) {
     </form>
   )
 }
+
+// Las hojas de metas y deudas tienen dos caras: la acción del día (apartar, abonar) y, con «Editar», el formulario.
+const Quick = ({ items, value, onPick }) => items.length > 0 && (
+  <div className="chips" style={{ marginTop: 2 }}>
+    {items.map(q => <button key={q.label} type="button" className="chip" aria-pressed={value === q.v} onClick={() => onPick(q.v)}>{q.label}<span className="num muted">{fmt(q.v)}</span></button>)}
+  </div>
+)
+
+// ─── METAS DE AHORRO ─────────────────────────────────────────────────────────
+const GOAL_IDEAS = ['Fondo de emergencia', 'SOAT', 'Viaje', 'Matrícula', 'Regalos de diciembre']
+
+export function GoalSheet({ open, onClose, mode, goal, onMode, onSave, onMove, onDelete }) {
+  const moving = mode === 'move' && goal
+  return (
+    <Sheet open={open} onClose={onClose} title={moving ? goal.name : goal ? 'Editar meta' : 'Nueva meta'}>
+      {moving
+        ? <GoalMoveForm key="move" goal={goal} onMove={onMove} onEdit={() => onMode('edit')} />
+        : <GoalForm key="edit" goal={goal} onClose={onClose} onSave={onSave} onDelete={onDelete} />}
+    </Sheet>
+  )
+}
+function GoalMoveForm({ goal, onMove, onEdit }) {
+  const p = goalPlan(goal)
+  const [dir, setDir] = useState('in')
+  const [amount, setAmount] = useState(p.perMonth ? String(Math.min(p.perMonth, p.left)) : '')
+  const [err, setErr] = useState('')
+  const n = Number(amount) || 0
+  const after = dir === 'in' ? goal.saved + n : goal.saved - n
+  const submit = e => {
+    e.preventDefault()
+    if (!n) return setErr('Escribe un monto mayor que cero.')
+    if (dir === 'out' && n > goal.saved) return setErr(`Aquí solo tienes ${fmt(goal.saved)} apartados.`)
+    onMove(goal, dir === 'in' ? n : -n)
+  }
+  const quick = dir === 'in'
+    ? [p.perMonth && p.perMonth < p.left && { label: 'Lo de este mes', v: p.perMonth }, p.left > 0 && { label: 'Todo lo que falta', v: p.left }].filter(Boolean)
+    : goal.saved > 0 ? [{ label: 'Todo', v: goal.saved }] : []
+  return (
+    <form onSubmit={submit}>
+      <p className="hint">Llevas <b className="num">{fmt(goal.saved)}</b>{goal.target ? <> de <b className="num">{fmt(goal.target)}</b></> : ' apartados'}. La plata sigue en tus cuentas: aquí solo la apartas.</p>
+      <div className="field"><Seg full label="¿Qué quieres hacer?" value={dir} onChange={v => { setDir(v); setAmount(''); setErr('') }}
+        options={[{ value: 'in', label: 'Apartar', Icon: Plus }, { value: 'out', label: 'Sacar', Icon: Minus }]} /></div>
+      <div className="field"><label htmlFor="g-amt">¿Cuánto?</label><MoneyInput id="g-amt" autoFocus value={amount} onChange={v => { setAmount(v); setErr('') }} />
+        <Quick items={quick} value={n} onPick={v => { setAmount(String(v)); setErr('') }} /></div>
+      {n > 0 && !err && <p className="hint">{dir === 'in' && goal.target && after >= goal.target ? 'Con esto la meta queda lista.' : `Te quedarán ${fmt(Math.max(after, 0))}${goal.target ? ` de ${fmt(goal.target)}` : ' apartados'}.`}</p>}
+      <Err>{err}</Err>
+      <div className="actions">
+        <button type="button" className="btn btn-ghost" onClick={onEdit}><Pencil aria-hidden="true" />Editar</button>
+        <button type="submit" className="btn btn-brass">{dir === 'in' ? 'Apartar' : 'Sacar'}</button>
+      </div>
+    </form>
+  )
+}
+function GoalForm({ goal, onClose, onSave, onDelete }) {
+  const [name, setName] = useState(goal?.name || '')
+  const [target, setTarget] = useState(goal?.target ? String(goal.target) : '')
+  const [by, setBy] = useState(goal?.by || '')
+  const [saved, setSaved] = useState(goal?.saved ? String(goal.saved) : '')
+  const [err, setErr] = useState('')
+  const aim = Number(target) || 0
+  const plan = aim && by ? goalPlan({ saved: Number(saved) || 0, target: aim, by, date: goal?.date || today() }) : null
+  const submit = e => {
+    e.preventDefault()
+    if (!name.trim()) return setErr('Ponle un nombre, por ejemplo «Viaje» o «Fondo de emergencia».')
+    if (aim && by && by !== goal?.by && by < today()) return setErr('Esa fecha ya pasó: elige una que venga.')
+    onSave({ id: goal?.id, name: name.trim(), target: aim || undefined, by: (aim && by) || undefined, saved: Number(saved) || 0 })
+  }
+  return (
+    <form onSubmit={submit}>
+      <div className="field"><label htmlFor="g-name">¿Para qué estás juntando?</label>
+        <input id="g-name" className="input" data-af placeholder="Ej: viaje a Cartagena" value={name} onChange={e => { setName(e.target.value); setErr('') }} autoComplete="off" />
+        {!goal && <div className="chips" style={{ marginTop: 2 }}>{GOAL_IDEAS.map(x => <button key={x} type="button" className="chip" aria-pressed={name === x} onClick={() => { setName(x); setErr('') }}>{x}</button>)}</div>}
+      </div>
+      <div className="field"><label htmlFor="g-target">¿Cuánto necesitas? <span className="muted">(opcional)</span></label><MoneyInput id="g-target" value={target} onChange={setTarget} /></div>
+      {aim > 0
+        ? <div className="field"><label htmlFor="g-by">¿Para cuándo? <span className="muted">(opcional)</span></label>
+            <input id="g-by" className="input" type="date" value={by} min={today()} max="2100-12-31" onChange={e => { setBy(e.target.value); setErr('') }} /></div>
+        : <p className="hint">Sin monto también sirve: vas apartando lo que puedas, como un colchón.</p>}
+      <div className="field"><label htmlFor="g-saved">{goal ? 'Llevas apartado' : <>¿Ya tienes algo apartado? <span className="muted">(opcional)</span></>}</label><MoneyInput id="g-saved" value={saved} onChange={setSaved} /></div>
+      {plan?.perMonth > 0 && <p className="hint">Para llegar a tiempo, aparta unos <b className="num">{fmt(plan.perMonth)}</b> al mes, o <b className="num">{fmt(Math.ceil(plan.perMonth / 2))}</b> por quincena.</p>}
+      <Err>{err}</Err>
+      <Actions onCancel={onClose} onDelete={goal ? () => onDelete(goal.id) : null} label={goal ? 'Guardar cambios' : 'Crear meta'} />
+    </form>
+  )
+}
+
+// ─── DEUDAS PROPIAS ──────────────────────────────────────────────────────────
+export function DebtSheet({ open, onClose, mode, debt, tx, accounts = [], onMode, onSave, onPay, onDelete }) {
+  const paying = mode === 'pay' && debt && debtStatus(debt, tx).left > 0     // una deuda pagada abre directo su edición
+  return (
+    <Sheet open={open} onClose={onClose} title={paying ? debt.name : debt ? 'Editar deuda' : 'Nueva deuda'}>
+      {paying
+        ? <DebtPayForm key="pay" debt={debt} tx={tx} accounts={accounts} onPay={onPay} onEdit={() => onMode('edit')} />
+        : <DebtForm key="edit" debt={debt} tx={tx} accounts={accounts} onClose={onClose} onSave={onSave} onDelete={onDelete} />}
+    </Sheet>
+  )
+}
+function DebtPayForm({ debt, tx, accounts, onPay, onEdit }) {
+  const s = debtStatus(debt, tx)
+  const [amount, setAmount] = useState(debt.quota ? String(Math.min(debt.quota, s.left)) : '')
+  const [date, setDate] = useState(today())
+  const [account, setAccount] = useState(lastAccount(accounts))
+  const [err, setErr] = useState('')
+  const n = Number(amount) || 0
+  const rest = s.left - n
+  const submit = e => {
+    e.preventDefault()
+    if (!n) return setErr('Escribe un monto mayor que cero.')
+    if (n > s.left) return setErr(`Solo te faltan ${fmt(s.left)}.`)
+    rememberAccount(account)
+    onPay({ debt, amount: n, date: date || today(), account })
+  }
+  const quick = [debt.quota && debt.quota < s.left && { label: 'La cuota', v: debt.quota }, { label: 'Todo lo que falta', v: s.left }].filter(Boolean)
+  return (
+    <form onSubmit={submit}>
+      <p className="hint">Te faltan <b className="num">{fmt(s.left)}</b>{s.due ? <>, próxima cuota el {dayShort(s.due)}</> : null}. El abono sale de tu saldo, pero no cuenta como gasto.</p>
+      <div className="field"><label htmlFor="d-amt">¿Cuánto abonaste?</label><MoneyInput id="d-amt" autoFocus value={amount} onChange={v => { setAmount(v); setErr('') }} />
+        <Quick items={quick} value={n} onPick={v => { setAmount(String(v)); setErr('') }} /></div>
+      {accounts.length > 0 && <div className="field"><span className="lbl">¿De qué cuenta salió?</span><AccountPicker label="Cuenta" accounts={accounts} value={account} onChange={setAccount} /></div>}
+      <DateField id="d-date" value={date} onChange={setDate} />
+      {n > 0 && !err && <p className="hint">{rest <= 0 ? 'Con esto terminas de pagarla.' : `Te quedarán ${fmt(rest)} por pagar${debt.quota ? `: unas ${Math.ceil(rest / debt.quota)} cuotas` : ''}.`}</p>}
+      <Err>{err}</Err>
+      <div className="actions">
+        <button type="button" className="btn btn-ghost" onClick={onEdit}><Pencil aria-hidden="true" />Editar</button>
+        <button type="submit" className="btn btn-brass">Guardar abono</button>
+      </div>
+    </form>
+  )
+}
+function DebtForm({ debt, tx, accounts, onClose, onSave, onDelete }) {
+  const s = debt ? debtStatus(debt, tx) : null
+  const [name, setName] = useState(debt?.name || '')
+  const [left, setLeft] = useState(s ? String(s.left) : '')
+  const [quota, setQuota] = useState(debt?.quota ? String(debt.quota) : '')
+  const [day, setDay] = useState(debt?.day ? String(debt.day) : '')
+  const [inflow, setInflow] = useState(false)
+  const [account, setAccount] = useState(lastAccount(accounts))
+  const [err, setErr] = useState('')
+  const submit = e => {
+    e.preventDefault()
+    if (!name.trim()) return setErr('Ponle un nombre, por ejemplo «Préstamo Bancolombia» o «ICETEX».')
+    if (!debt && !Number(left)) return setErr('Escribe cuánto debes hoy.')
+    if (day && (Number(day) < 1 || Number(day) > 31)) return setErr('El día de pago va del 1 al 31.')
+    if (inflow) rememberAccount(account)
+    onSave({ id: debt?.id, name: name.trim(), left: Number(left) || 0, quota: Number(quota) || undefined, day: Number(day) || undefined, inflow: !debt && inflow, account })
+  }
+  return (
+    <form onSubmit={submit}>
+      <div className="field"><label htmlFor="d-name">¿Qué debes o a quién?</label>
+        <input id="d-name" className="input" data-af placeholder="Ej: ICETEX o préstamo del banco" value={name} onChange={e => { setName(e.target.value); setErr('') }} autoComplete="off" /></div>
+      <div className="field"><label htmlFor="d-left">¿Cuánto debes hoy?</label><MoneyInput id="d-left" value={left} onChange={v => { setLeft(v); setErr('') }} />
+        {debt && <p className="hint" style={{ margin: '4px 0 0' }}>Si el banco te dice otra cifra (por los intereses), escríbela aquí y la deuda se pone al día.</p>}</div>
+      <div className="field-row">
+        <div className="field"><label htmlFor="d-quota">Cuota al mes <span className="muted">(opcional)</span></label><MoneyInput id="d-quota" value={quota} onChange={setQuota} /></div>
+        <div className="field"><label htmlFor="d-day">Día de pago <span className="muted">(opcional)</span></label>
+          <input id="d-day" className="input" inputMode="numeric" placeholder="Ej: 15" autoComplete="off" value={day} onChange={e => { setDay(e.target.value.replace(/\D/g, '').slice(0, 2)); setErr('') }} /></div>
+      </div>
+      {!debt && (
+        <>
+          <div className="field">
+            <button type="button" className="switch" aria-pressed={inflow} onClick={() => setInflow(v => !v)}>
+              <span className="knob" aria-hidden="true" />
+              <span><b>Esa plata me entró a mí</b><small>Suma a tu saldo sin contar como ingreso. Déjalo apagado si el préstamo pagó algo directo, como una moto o la matrícula.</small></span>
+            </button>
+          </div>
+          {inflow && accounts.length > 0 && <div className="field"><span className="lbl">¿A qué cuenta entró?</span><AccountPicker label="Cuenta" accounts={accounts} value={account} onChange={setAccount} /></div>}
+        </>
+      )}
+      <Err>{err}</Err>
+      <Actions onCancel={onClose} onDelete={debt ? () => onDelete(debt.id) : null} label={debt ? 'Guardar cambios' : 'Anotar deuda'} />
+    </form>
+  )
+}
+

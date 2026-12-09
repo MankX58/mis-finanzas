@@ -2,15 +2,18 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { Undo2 } from 'lucide-react'
 import Nav, { TABS } from './components/Nav'
 import { Brand, Avatar } from './components/ui'
-import { TxSheet, BudgetSheet, CatSheet, CardSetupSheet, CardTxSheet, AccountSheet } from './components/Sheets'
+import { TxSheet, BudgetSheet, CatSheet, CardSetupSheet, CardTxSheet, AccountSheet, GoalSheet, DebtSheet } from './components/Sheets'
 import Resumen from './views/Resumen'
 import Movimientos from './views/Movimientos'
 import Tarjeta from './views/Tarjeta'
 import Presupuesto from './views/Presupuesto'
 import Ajustes from './views/Ajustes'
-import { thisMonth, monthTotals, peopleSummary, personKey, setPersonCycleSettled, accountBalances, cardOverview, dayShort, fmt, today } from './finance'
+import Metas from './views/Metas'
+import { thisMonth, monthTotals, peopleSummary, personKey, setPersonCycleSettled, accountBalances, cardOverview, dayShort, fmt, today, debtStatus, ld, sv } from './finance'
 
 const NO_FILTERS = { q: '', type: '', cat: '', month: '', acc: '' }
+// Abonos a deudas y plata de préstamos: movimientos con `debt` y esta categoría fija (no es de las tuyas).
+const DEBT_CAT = { expense: { id: 'deuda', name: 'Abono a deuda', color: '#e8b04b' }, income: { id: 'deuda', name: 'Préstamo recibido', color: '#e8b04b' } }
 // La pestaña vive en la URL (#tarjeta…): el botón Atrás de Android vuelve a la anterior en vez de cerrar la app.
 const tabFromHash = () => { const h = location.hash.slice(1); return TABS.some(t => t.id === h) ? h : 'resumen' }
 
@@ -37,6 +40,11 @@ export default function App({ user, initial, onChange, onSignOut }) {
   const [owedArchived, setOwedArchived] = useState(initial.owedArchived || {})   // «Me deben»: true = archivado a mano, false = dejado a la vista
   const [accounts, setAccounts] = useState(initial.accounts || [])     // opcional: sin cuentas, todo se ve como siempre
   const [transfers, setTransfers] = useState(initial.transfers || [])
+  const [debts, setDebts] = useState(initial.debts || [])             // lo que debes tú (préstamos, ICETEX…)
+  const [goals, setGoals] = useState(initial.goals || [])             // metas de ahorro: plata apartada, no gastada
+  const [metasView, setMetasViewState] = useState(() => ld('mf_metas_view', 'ahorros'))
+  const setMetasView = v => { setMetasViewState(v); sv('mf_metas_view', v) }
+  const [fresh, setFresh] = useState(null)             // deuda o meta que se acaba de completar: se celebra una vez
 
   // hojas: null = cerrada · { ... } = abierta
   const [txSheet, setTxSheet] = useState(null)         // { id } · { transferId }
@@ -45,17 +53,20 @@ export default function App({ user, initial, onChange, onSignOut }) {
   const [catSheet, setCatSheet] = useState(null)       // { type, cat? }
   const [cardSheet, setCardSheet] = useState(false)
   const [cardTxSheet, setCardTxSheet] = useState(null) // { id }
+  const [goalSheet, setGoalSheet] = useState(null)     // { mode: 'new' | 'edit' | 'move', id? }
+  const [debtSheet, setDebtSheet] = useState(null)     // { mode: 'new' | 'edit' | 'pay', id? }
   const [toast, setToast] = useState(null)
   const toastTimer = useRef(0)
 
   const first = useRef(true)
   useEffect(() => {
     if (first.current) { first.current = false; return }
-    onChange({ tx, budgets, cats, card, cardTx, cardPaid, owedArchived, accounts, transfers })
-  }, [tx, budgets, cats, card, cardTx, cardPaid, owedArchived, accounts, transfers]) // eslint-disable-line react-hooks/exhaustive-deps
+    // deudas y metas solo viajan si hay alguna: quien no las usa guarda exactamente lo mismo que antes
+    onChange({ tx, budgets, cats, card, cardTx, cardPaid, owedArchived, accounts, transfers, ...(debts.length && { debts }), ...(goals.length && { goals }) })
+  }, [tx, budgets, cats, card, cardTx, cardPaid, owedArchived, accounts, transfers, debts, goals]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { window.scrollTo({ top: 0 }) }, [tab])
 
-  const getCat = useCallback((type, id) => cats[type]?.find(c => c.id === id) || { id, name: 'Sin categoría', color: '#8c919b' }, [cats])
+  const getCat = useCallback((type, id) => cats[type]?.find(c => c.id === id) || (id === 'deuda' && DEBT_CAT[type]) || { id, name: 'Sin categoría', color: '#8c919b' }, [cats])
   // Quién te debe: compras de la tarjeta y gastos normales que pagaste por otra persona (`src` dice de dónde viene).
   const people = useMemo(() => peopleSummary([
     ...cardTx.filter(t => t.who).map(t => ({ ...t, src: 'card' })),
@@ -78,6 +89,7 @@ export default function App({ user, initial, onChange, onSignOut }) {
   }
   const goTo = (t, patch) => {
     if (t === 'movimientos') setFilters({ ...NO_FILTERS, ...(patch || {}) })
+    if (t === 'metas' && patch) setMetasView(patch)
     setTab(t)
   }
 
@@ -218,16 +230,73 @@ export default function App({ user, initial, onChange, onSignOut }) {
     say(wasPaid ? 'Ciclo reabierto' : 'Ciclo marcado como pagado', () => setCardPaid(p => ({ ...p, [cut]: wasPaid })))
   }
 
+  // ─── deudas propias ──────────────────────────────────────────────────────────
+  // Al editar se escribe cuánto debes hoy: si el banco cobró intereses, la deuda se pone al día sin hacer cuentas.
+  const saveDebt = ({ id, name, left, quota, day, inflow, account }) => {
+    if (id) {
+      const paid = debtStatus(debts.find(d => d.id === id), tx).paid
+      setDebts(p => p.map(d => (d.id === id ? { ...d, name, amount: left + paid, quota, day } : d)))
+      say(`«${name}» actualizada`)
+    } else {
+      const nid = 'd' + Date.now()
+      setDebts(p => [...p, { id: nid, name, amount: left, quota, day, date: today() }])
+      if (inflow) setTx(p => [...p, { id: Date.now().toString(), type: 'income', amount: left, category: 'deuda', note: name, date: today(), account: account || undefined, debt: nid }])
+      say(inflow ? `Deuda anotada · ${fmt(left)} entran a tu saldo sin contar como ingreso` : 'Deuda anotada')
+    }
+    setDebtSheet(null)
+  }
+  const payDebt = ({ debt, amount, date, account }) => {
+    const id = Date.now().toString()
+    const left = debtStatus(debt, tx).left - amount
+    setTx(p => [...p, { id, type: 'expense', amount, category: 'deuda', note: debt.name, date, account: account || undefined, debt: debt.id }])
+    setDebtSheet(null)
+    if (left <= 0) setFresh(debt.id)
+    say(left <= 0 ? `Terminaste de pagar «${debt.name}»` : `Abono guardado · te faltan ${fmt(left)}`, () => setTx(p => p.filter(t => t.id !== id)))
+  }
+  const deleteDebt = id => {
+    const gone = debts.find(d => d.id === id)
+    const n = tx.filter(t => t.debt === id).length
+    setDebts(p => p.filter(d => d.id !== id))
+    setDebtSheet(null)
+    say(n ? `«${gone.name}» eliminada · ${n === 1 ? 'su abono sigue' : `sus ${n} movimientos siguen`} en Movimientos` : `«${gone.name}» eliminada`, () => setDebts(p => [...p, gone]))
+  }
+
+  // ─── metas de ahorro ─────────────────────────────────────────────────────────
+  const saveGoal = ({ id, name, target, by, saved }) => {
+    if (id) setGoals(p => p.map(g => (g.id === id ? { ...g, name, target, by, saved } : g)))
+    else setGoals(p => [...p, { id: 'g' + Date.now(), name, target, by, saved, date: today() }])
+    setGoalSheet(null)
+    say(id ? `Meta «${name}» actualizada` : `Meta «${name}» creada`)
+  }
+  const moveGoal = (goal, delta) => {
+    const saved = Math.max(0, goal.saved + delta)
+    const done = !!goal.target && saved >= goal.target && goal.saved < goal.target
+    setGoals(p => p.map(g => (g.id === goal.id ? { ...g, saved } : g)))
+    setGoalSheet(null)
+    if (done) setFresh(goal.id)
+    say(done ? `Lista: juntaste ${fmt(goal.target)} para «${goal.name}»` : delta > 0 ? `Apartaste ${fmt(delta)} para «${goal.name}»` : `Sacaste ${fmt(-delta)} de «${goal.name}»`,
+      () => setGoals(p => p.map(g => (g.id === goal.id ? { ...g, saved: goal.saved } : g))))
+  }
+  const deleteGoal = id => {
+    const gone = goals.find(g => g.id === id)
+    setGoals(p => p.filter(g => g.id !== id))
+    setGoalSheet(null)
+    say(`«${gone.name}» eliminada · la plata sigue en tus cuentas`, () => setGoals(p => [...p, gone]))
+  }
+
   // El botón "+" entiende la pantalla en la que estás.
   // Siempre hay botón «+» (si desapareciera, la barra lateral saltaría). En Ajustes registra un movimiento.
   const addAction = {
     tarjeta:     card ? { label: 'Registrar compra', run: () => setCardTxSheet({ id: null }) } : { label: 'Configurar tarjeta', run: () => setCardSheet(true) },
     presupuesto: { label: 'Nuevo presupuesto', run: () => setBudgetSheet({ budget: null }) },
+    metas:       metasView === 'deudas' ? { label: 'Nueva deuda', run: () => setDebtSheet({ mode: 'new' }) } : { label: 'Nueva meta', run: () => setGoalSheet({ mode: 'new' }) },
   }[tab] || { label: 'Registrar movimiento', run: () => setTxSheet({ id: null }) }
 
   const editingTx = txSheet?.id ? tx.find(t => t.id === txSheet.id) : null
   const editingTransfer = txSheet?.transferId ? transfers.find(t => t.id === txSheet.transferId) : null
   const editingCardTx = cardTxSheet?.id ? cardTx.find(t => t.id === cardTxSheet.id) : null
+  const editingGoal = goalSheet?.id ? goals.find(g => g.id === goalSheet.id) : null
+  const editingDebt = debtSheet?.id ? debts.find(d => d.id === debtSheet.id) : null
 
   // La sección solo depende de los datos: abrir o cerrar una hoja, o que aparezca un aviso, no la vuelve a dibujar
   // (en un celular de gama baja eso eran ~190 ms de bloqueo antes de que la hoja empezara a subir).
@@ -237,9 +306,9 @@ export default function App({ user, initial, onChange, onSignOut }) {
     <main className="main">
       <div key={tab}>
         {tab === 'resumen' && <Resumen tx={tx} accounts={accounts} balances={balances} getCat={getCat} month={month} setMonth={setMonth} card={card} cardTx={cardTx} cardPaid={cardPaid}
-          people={people} onToggleOwed={toggleOwed} onSettleAllOwed={settleAllOwed} onEditOwed={editOwed}
+          people={people} onToggleOwed={toggleOwed} onSettleAllOwed={settleAllOwed} onEditOwed={editOwed} goals={goals} debts={debts}
           goTo={goTo} onSetupCard={() => setCardSheet(true)} onEdit={id => setTxSheet({ id })} onDelete={deleteTx} onAdd={() => setTxSheet({ id: null })} />}
-        {tab === 'movimientos' && <Movimientos tx={tx} transfers={transfers} accounts={accounts} balances={balances} cats={cats} getCat={getCat} filters={filters} setFilters={setFilters}
+        {tab === 'movimientos' && <Movimientos tx={tx} transfers={transfers} cardTx={cardTx} accounts={accounts} balances={balances} cats={cats} getCat={getCat} filters={filters} setFilters={setFilters}
           onEditTransfer={id => setTxSheet({ transferId: id })} onNewAccount={() => setAccSheet({ account: null })}
           onEdit={id => setTxSheet({ id })} onDelete={deleteTx} onSettle={toggleOwed} onAdd={() => setTxSheet({ id: null })} />}
         {tab === 'tarjeta' && <Tarjeta card={card} cardTx={cardTx} cardPaid={cardPaid} owedArchived={owedArchived} onArchiveCut={archiveCut} onAutoArchived={autoArchived} getCat={getCat}
@@ -247,11 +316,14 @@ export default function App({ user, initial, onChange, onSignOut }) {
           onToggleSettled={toggleSettled} onSettlePerson={settlePerson} onTogglePaid={togglePaid} />}
         {tab === 'presupuesto' && <Presupuesto tx={tx} budgets={budgets} getCat={getCat} month={month} setMonth={setMonth}
           onNew={() => setBudgetSheet({ budget: null })} onEdit={b => setBudgetSheet({ budget: b })} />}
+        {tab === 'metas' && <Metas tx={tx} debts={debts} goals={goals} balance={balance} view={metasView} setView={setMetasView} fresh={fresh}
+          onNewGoal={() => setGoalSheet({ mode: 'new' })} onGoal={g => setGoalSheet({ mode: 'move', id: g.id })}
+          onNewDebt={() => setDebtSheet({ mode: 'new' })} onDebt={d => setDebtSheet({ mode: 'pay', id: d.id })} />}
         {tab === 'ajustes' && <Ajustes user={user} onSignOut={onSignOut} cats={cats} tx={tx}
           accounts={accounts} balances={balances} onNewAccount={() => setAccSheet({ account: null })} onEditAccount={a => setAccSheet({ account: a })} onNew={type => setCatSheet({ type })} onEdit={(type, cat) => setCatSheet({ type, cat })} />}
       </div>
     </main>
-  ), [tab, tx, transfers, accounts, balances, cats, getCat, budgets, month, filters, card, cardTx, cardPaid, owedArchived, people, user, onSignOut]) // eslint-disable-line react-hooks/exhaustive-deps
+  ), [tab, tx, transfers, accounts, balances, cats, getCat, budgets, month, filters, card, cardTx, cardPaid, owedArchived, people, user, onSignOut, debts, goals, metasView, fresh, balance]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="app">
@@ -273,6 +345,10 @@ export default function App({ user, initial, onChange, onSignOut }) {
       <BudgetSheet open={!!budgetSheet} onClose={() => setBudgetSheet(null)} budget={budgetSheet?.budget} cats={cats} onSave={saveBudget} onDelete={deleteBudget} />
       <CatSheet open={!!catSheet} onClose={() => setCatSheet(null)} initialType={catSheet?.type} cat={catSheet?.cat} onSave={saveCat} onDelete={deleteCat} />
       <CardSetupSheet open={cardSheet} onClose={() => setCardSheet(false)} card={card} onSave={saveCard} />
+      <GoalSheet open={!!goalSheet} onClose={() => setGoalSheet(null)} mode={goalSheet?.mode} goal={editingGoal} onMode={mode => setGoalSheet(s => ({ ...s, mode }))}
+        onSave={saveGoal} onMove={moveGoal} onDelete={deleteGoal} />
+      <DebtSheet open={!!debtSheet} onClose={() => setDebtSheet(null)} mode={debtSheet?.mode} debt={editingDebt} tx={tx} accounts={accounts} onMode={mode => setDebtSheet(s => ({ ...s, mode }))}
+        onSave={saveDebt} onPay={payDebt} onDelete={deleteDebt} />
       {card && <CardTxSheet open={!!cardTxSheet} onClose={() => setCardTxSheet(null)} tx={editingCardTx} card={card} cats={cats} people={people} onSave={saveCardTx} onDelete={deleteCardTx} />}
 
       <div className="toasts" aria-live="polite">

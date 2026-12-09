@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowRight, ChevronDown, ChevronRight, CreditCard, PiggyBank, TrendingDown, TrendingUp, ReceiptText, Wallet } from 'lucide-react'
+import { ArrowRight, ChevronDown, ChevronRight, CreditCard, HandCoins, PiggyBank, TrendingDown, TrendingUp, ReceiptText, Wallet } from 'lucide-react'
 import { MonthSwitch } from '../components/MonthHead'
 import TxRow from '../components/TxRow'
 import OwedPanel from '../components/Owed'
@@ -11,13 +11,13 @@ import Columns from '../components/charts/Columns'
 import Calendar from '../components/charts/Calendar'
 import {
   fmt, fmtSigned, monthTotals, monthTitle, monthName, monthShort, shiftMonth, dailyExpenses, cumulative, lastMonths,
-  daysInMonth, thisMonth, today, cardOverview, dayShort, relDays, diffDays, ld, sv,
+  daysInMonth, thisMonth, today, cardOverview, dayShort, relDays, diffDays, ld, sv, debtStatus,
 } from '../finance'
 
 const WEEKDAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
 const CHARTS = [{ value: 'ritmo', label: 'Ritmo' }, { value: 'meses', label: '6 meses' }, { value: 'dias', label: 'Por día' }]
 
-export default function Resumen({ tx, accounts = [], balances = {}, getCat, month, setMonth, card, cardTx, cardPaid, people = [], onToggleOwed, onSettleAllOwed, onEditOwed, goTo, onSetupCard, onEdit, onDelete, onAdd }) {
+export default function Resumen({ tx, accounts = [], balances = {}, getCat, month, setMonth, card, cardTx, cardPaid, people = [], goals = [], debts = [], onToggleOwed, onSettleAllOwed, onEditOwed, goTo, onSetupCard, onEdit, onDelete, onAdd }) {
   const [active, setActive] = useState(null)
   const [allCats, setAllCats] = useState(true)    // el gráfico de categorías se ve abierto de entrada
   const [mode, setModeState] = useState(() => ld('mf_resumen_mode', 'global'))
@@ -93,6 +93,13 @@ export default function Resumen({ tx, accounts = [], balances = {}, getCat, mont
   const withCard = B.bal - cardOwn
 
   const saved = B.inc > 0 ? Math.round((B.bal / B.inc) * 100) : null
+
+  // ─── metas y deudas: lo apartado no está libre; una cuota que vence pronto se avisa aquí ─
+  const apartado = goals.reduce((a, g) => a + g.saved, 0)
+  const free = withCard - apartado
+  const owing = useMemo(() => debts.map(d => ({ d, s: debtStatus(d, tx) })).filter(r => r.s.left > 0), [debts, tx])
+  const owingTotal = owing.reduce((a, r) => a + r.s.left, 0)
+  const urgent = owing.filter(r => r.s.state === 'late' || r.s.state === 'soon').sort((a, b) => a.s.due.localeCompare(b.s.due))[0]
   const expDelta = P.exp > 0 ? Math.round(((T.exp - P.exp) / P.exp) * 100) : null
   const shown = allCats ? cats : cats.slice(0, 3)
 
@@ -157,9 +164,17 @@ export default function Resumen({ tx, accounts = [], balances = {}, getCat, mont
           <span className="val num neg">−{fmt(B.exp)}</span></div>
         {B.lent > 0 && <div className="lrow"><span className="lbl">Pagaste por otras personas</span><i className="leader" /><span className="val num neg">−{fmt(B.lent)}</span></div>}
         {B.back > 0 && <div className="lrow"><span className="lbl">Te devolvieron</span><i className="leader" /><span className="val num pos">+{fmt(B.back)}</span></div>}
+        {B.borrowed > 0 && <div className="lrow"><span className="lbl">Te prestaron</span><i className="leader" /><span className="val num pos">+{fmt(B.borrowed)}</span></div>}
+        {B.repaid > 0 && <div className="lrow"><span className="lbl">Abonaste a deudas</span><i className="leader" /><span className="val num neg">−{fmt(B.repaid)}</span></div>}
         <div className="lrow total"><span className="lbl">Tienes</span><i className="leader" /><span className={`val num ${B.bal >= 0 ? 'pos' : 'neg'}`}>{fmtSigned(B.bal)}</span></div>
         <div className="lrow"><span className="lbl">{debtNow ? 'Debes en la tarjeta (solo lo tuyo)' : 'Compraste con tarjeta (solo lo tuyo)'}</span><i className="leader" /><span className="val num neg">−{fmt(cardOwn)}</span></div>
         <div className="lrow total"><span className="lbl">Te quedan después de la tarjeta</span><i className="leader" /><span className={`val num ${withCard >= 0 ? 'pos' : 'neg'}`}>{fmtSigned(withCard)}</span></div>
+        {isGlobal && apartado > 0 && (
+          <>
+            <div className="lrow"><span className="lbl">Apartado en metas</span><i className="leader" /><span className="val num">−{fmt(apartado)}</span></div>
+            <div className="lrow total"><span className="lbl">Libre para gastar</span><i className="leader" /><span className={`val num ${free >= 0 ? 'pos' : 'neg'}`}>{fmtSigned(free)}</span></div>
+          </>
+        )}
       </div>
       <p className="muted small">{isGlobal ? 'Todo lo que ha entrado menos todo lo que ha salido, desde el primer movimiento.' : `Solo los ingresos y gastos de ${monthTitle(month)}.`}</p>
     </div>
@@ -218,6 +233,32 @@ export default function Resumen({ tx, accounts = [], balances = {}, getCat, mont
             )}
             <ChevronRight className="chev" aria-hidden="true" />
           </button>
+
+          {(goals.length > 0 || owing.length > 0) && (
+            <button className="panel cardsum rise" style={{ '--i': 2 }} onClick={() => goTo('metas', urgent || !goals.length ? 'deudas' : 'ahorros')}>
+              <span className="cw-ico" aria-hidden="true">{urgent || !goals.length ? <HandCoins /> : <PiggyBank />}</span>
+              {urgent ? (
+                <span className="cardsum-txt">
+                  <small>Cuota de {urgent.d.name}</small>
+                  <b className="display num"><Money value={Math.min(urgent.d.quota || urgent.s.left, urgent.s.left)} /></b>
+                  <small className={urgent.s.state === 'late' ? 'neg' : 'warn'}>{urgent.s.state === 'late' ? `Atrasada desde el ${dayShort(urgent.s.due)}` : `Vence ${relDays(diffDays(today(), urgent.s.due))}`}</small>
+                </span>
+              ) : goals.length ? (
+                <span className="cardsum-txt">
+                  <small>Apartado en tus metas</small>
+                  <b className="display num"><Money value={apartado} /></b>
+                  <small>{owing.length ? `Y debes ${fmt(owingTotal)} en préstamos` : `Te quedan libres ${fmtSigned(free)}`}</small>
+                </span>
+              ) : (
+                <span className="cardsum-txt">
+                  <small>Debes en préstamos</small>
+                  <b className="display num"><Money value={owingTotal} /></b>
+                  <small>{owing.length === 1 ? owing[0].d.name : `En ${owing.length} deudas`}</small>
+                </span>
+              )}
+              <ChevronRight className="chev" aria-hidden="true" />
+            </button>
+          )}
 
           <OwedPanel people={people} card={card} accounts={accounts} getCat={getCat} onToggle={onToggleOwed} onSettleAll={onSettleAllOwed} onEdit={onEditOwed} style={{ '--i': 3 }} />
 

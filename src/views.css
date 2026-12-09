@@ -192,6 +192,7 @@
 .cardsum:hover{border-color:color-mix(in srgb,var(--brass) 45%,var(--line))}
 .cardsum-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .cardsum-txt small{font-size:.86rem;color:var(--text-2)}
+.cardsum-txt small:is(.warn,.neg){color:var(--c)}.cardsum-txt small.warn{--c:var(--warn)}.cardsum-txt small.neg{--c:var(--expense)}   /* «vence…» y «vencido» se veían grises: esta regla les ganaba a .warn y .neg */
 .cardsum-txt b{font-size:1.02rem}
 .cardsum-txt b.display{font-size:clamp(1.6rem,7vw,1.9rem);line-height:1.15}
 .cw-ico{flex:none;width:44px;height:44px;border-radius:13px;display:grid;place-items:center;background:color-mix(in srgb,var(--brass) 14%,transparent);color:var(--brass)}
@@ -463,3 +464,27 @@ button.accrow:hover{border-color:var(--line-2)}
 /* «Te deben» con más de 4 personas: las demás entran escalonadas al tocar «Ver todo» */
 .person-more{animation:rise .4s var(--ease) both;animation-delay:calc(var(--i,0) * 40ms)}
 
+/* ─── Metas: ahorros y deudas propias ─── */
+.metas-grid{display:grid;gap:16px;align-items:start}
+@media (min-width:900px){.metas-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}}
+.alldone{padding:14px 6px}
+.donebox{border-top:1px solid var(--line);margin-top:4px}
+.donebox summary{list-style:none;display:flex;align-items:center;gap:8px;min-height:48px;padding:0 6px;cursor:pointer;color:var(--text-2);font-weight:600;font-size:.92rem;border-radius:10px}
+.donebox summary::-webkit-details-marker{display:none}
+.donebox summary svg{width:18px;height:18px;transition:transform .3s var(--snap)}
+.donebox[open] summary svg{transform:rotate(180deg)}
+.donebox .blist{animation:reveal .32s var(--ease)}
+/* Sello de terminado: queda torcido como un sello de caucho. La vez que se completa, cae después de que la barra se llena. */
+.seal{display:inline-flex;align-items:center;gap:5px;padding:2px 9px 2px 7px;border:1.5px solid currentColor;border-radius:7px;color:var(--income);font-weight:700;font-size:.82rem;transform:rotate(-3deg)}
+.seal svg{width:14px;height:14px;stroke-width:3}
+.seal.now{animation:stamp .5s var(--snap) .75s both}
+@keyframes stamp{from{opacity:0;transform:scale(1.9) rotate(-14deg)}55%{opacity:1}to{opacity:1;transform:scale(1) rotate(-3deg)}}
+.brow-foot:has(.foot-main){flex-wrap:nowrap;align-items:flex-end}   /* metas y deudas: lo de la izquierda se parte en líneas; el % queda abajo a la derecha */
+.brow-foot .foot-main{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;flex:1}
+.brow-foot .foot-main>span{margin-left:0}
+.brow-foot .foot-main+span{white-space:nowrap}
+.field-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;align-items:end}
+.field-row .input,.field-row .money .input{height:52px}   /* datos de apoyo: más bajos que el monto principal, y a la par entre sí */
+.field-row .money .input{font-size:1.35rem;padding-left:34px}
+.field-row .money span{font-size:1.2rem}
+.chip .num.muted{margin-left:6px}

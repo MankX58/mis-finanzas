@@ -84,24 +84,27 @@ export function sv(k, v) {
 // ─── ESTADÍSTICAS MENSUALES ──────────────────────────────────────────────────
 // Un gasto con `who` lo pagaste tú por otra persona: sale de tu saldo (`lent`), pero no es gasto tuyo
 // (no entra en categorías, ritmo ni presupuestos). Cuando te paga (`settled`) vuelve a tu saldo el día `settledOn` (`back`).
+// Igual con las deudas propias (`debt`): un abono sale de tu saldo (`repaid`) y la plata de un préstamo entra (`borrowed`),
+// pero ni lo uno es gasto ni lo otro ingreso.
 export function monthTotals(tx, ym) {
-  let inc = 0, exp = 0, lent = 0, back = 0
+  let inc = 0, exp = 0, lent = 0, back = 0, borrowed = 0, repaid = 0
   const byCat = {}
   for (const t of tx) {
     if (t.who && t.settled && (t.settledOn || t.date).startsWith(ym)) back += t.amount
     if (!t.date.startsWith(ym)) continue
-    if (t.type === 'income') inc += t.amount
+    if (t.debt) { if (t.type === 'income') borrowed += t.amount; else repaid += t.amount }
+    else if (t.type === 'income') inc += t.amount
     else if (t.who) lent += t.amount
     else { exp += t.amount; byCat[t.category] = (byCat[t.category] || 0) + t.amount }
   }
-  return { inc, exp, lent, back, bal: inc - exp - lent + back, byCat }
+  return { inc, exp, lent, back, borrowed, repaid, bal: inc - exp - lent + back + borrowed - repaid, byCat }
 }
 
 /** Gasto propio por día de un mes (array con daysInMonth posiciones). */
 export function dailyExpenses(tx, ym) {
   const { y, m } = parse(ym + '-01')
   const out = Array(daysInMonth(y, m)).fill(0)
-  for (const t of tx) if (t.type === 'expense' && !t.who && t.date.startsWith(ym)) out[parse(t.date).d - 1] += t.amount
+  for (const t of tx) if (t.type === 'expense' && !t.who && !t.debt && t.date.startsWith(ym)) out[parse(t.date).d - 1] += t.amount
   return out
 }
 export const cumulative = arr => { let s = 0; return arr.map(v => (s += v)) }
@@ -229,3 +232,39 @@ export function accountBalances(accounts, tx, transfers = []) {
   }
   return bal
 }
+
+// ─── DEUDAS PROPIAS Y METAS DE AHORRO ────────────────────────────────────────
+// Deuda: { id, name, amount (lo que debías, con correcciones), quota?, day? (día de pago), date (cuándo la anotaste) }.
+// Sus abonos son movimientos con `debt` = id. Meta: { id, name, saved, target?, by? (fecha), date }: la plata no sale
+// de tus cuentas, solo queda apartada.
+
+/** Deuda a hoy: lo abonado, lo que falta, la próxima cuota (si tiene día de pago) y cuántas cuotas quedan. */
+export function debtStatus(d, tx, t = today()) {
+  const pays = tx.filter(x => x.debt === d.id && x.type === 'expense')
+  const paid = pays.reduce((a, x) => a + x.amount, 0)
+  const left = Math.max(d.amount - paid, 0)
+  let due = null, state = left > 0 ? 'ok' : 'done'
+  if (left > 0 && d.day) {
+    due = cutIn(t.slice(0, 7), d.day)
+    // ese mes ya está cubierto si abonaste en los 20 días antes de la fecha (o si anotaste la deuda después de ella)
+    const last = pays.reduce((a, x) => (x.date > a ? x.date : a), '')
+    if (last >= addDays(due, -20) || due < (d.date || '')) due = cutIn(shiftMonth(due.slice(0, 7), 1), d.day)
+    const n = diffDays(t, due)
+    state = n < 0 ? 'late' : n <= 5 ? 'soon' : 'ok'
+  }
+  const quotas = left > 0 && d.quota ? Math.ceil(left / d.quota) : null
+  return { paid, left, due, state, quotas, end: quotas ? shiftMonth((due || t).slice(0, 7), quotas - 1) : null }
+}
+
+/** Meta a hoy: lo que falta, si ya está lista, cuánto apartar al mes para llegar a tiempo y dónde deberías ir (0–1). */
+export function goalPlan(g, t = today()) {
+  const left = g.target ? Math.max(g.target - g.saved, 0) : null
+  const done = !!g.target && g.saved >= g.target
+  const timed = !!g.target && !!g.by && !done
+  // redondeado a miles hacia arriba: «unos $144.000 al mes» se recuerda; $143.334 no
+  const perMonth = timed && g.by >= t ? Math.ceil(left / Math.max(1, Math.ceil(diffDays(t, g.by) / 30.44)) / 1000) * 1000 : null
+  const span = g.by && g.date ? diffDays(g.date, g.by) : 0
+  const expected = timed && span > 0 ? Math.min(1, Math.max(0, diffDays(g.date, t) / span)) : null
+  return { left, done, perMonth, expected, late: timed && t > g.by }
+}
+

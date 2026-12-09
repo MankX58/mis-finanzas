@@ -139,3 +139,43 @@ console.log('check-finance: global ok')
   assert.deepEqual(ppl.map(p => [p.name, p.pending, p.settled]), [['Mamá', 370, 0], ['Ana', 0, 50]])
 }
 console.log('check-finance: me deben ok')
+
+// ─── deudas propias y metas ────────────────────────────────────────
+{
+  const { monthTotals, accountBalances, dailyExpenses, debtStatus, goalPlan } = await import('../src/finance.js')
+  const tx = [
+    { id: '1', type: 'income', amount: 1000, date: '2026-11-01', category: 'salary', account: 'bank' },
+    { id: '2', type: 'income', amount: 500, date: '2026-11-02', category: 'deuda', debt: 'd1', account: 'bank' },   // te prestaron
+    { id: '3', type: 'expense', amount: 200, date: '2026-11-05', category: 'deuda', debt: 'd1', account: 'bank' },  // abono
+    { id: '4', type: 'expense', amount: 100, date: '2026-11-06', category: 'comida', account: 'bank' },
+    { id: '5', type: 'expense', amount: 40, date: '2026-11-07', category: 'ocio', who: 'Ana', settled: true, settledOn: '2026-11-20', account: 'bank' },
+  ]
+  const nov = monthTotals(tx, '2026-11')
+  assert.deepEqual([nov.inc, nov.exp, nov.borrowed, nov.repaid, nov.bal], [1000, 100, 500, 200, 1200])   // ni ingreso ni gasto
+  assert.equal(nov.byCat.deuda, undefined)
+  assert.equal(dailyExpenses(tx, '2026-11')[4], 0)                // el abono no cuenta en el ritmo de gasto
+  assert.equal(accountBalances([{ id: 'bank', initial: 0 }], tx).bank, 1200)   // pero sí mueve la cuenta
+
+  // deuda: lo que falta, próxima cuota y cuotas que quedan
+  const d = { id: 'd1', name: 'Moto', amount: 1000, quota: 200, day: 15, date: '2026-10-01' }
+  let s = debtStatus(d, tx, '2026-11-08')
+  assert.deepEqual([s.paid, s.left, s.quotas, s.end], [200, 800, 4, '2027-03'])   // dic, ene, feb y mar
+  assert.deepEqual([s.due, s.state], ['2026-12-15', 'ok'])        // abonó el 5 nov: noviembre ya está cubierto
+  s = debtStatus(d, tx, '2026-12-12')
+  assert.deepEqual([s.due, s.state], ['2026-12-15', 'soon'])
+  s = debtStatus(d, tx, '2026-12-16')
+  assert.deepEqual([s.due, s.state], ['2026-12-15', 'late'])
+  assert.equal(debtStatus({ ...d, date: '2026-12-20' }, [], '2026-12-21').due, '2027-01-15')   // anotada después del día de pago
+  assert.equal(debtStatus({ ...d, amount: 200 }, tx).state, 'done')
+  assert.equal(debtStatus({ ...d, day: 31 }, [], '2027-02-10').due, '2027-02-28')             // día 31 en febrero
+
+  // meta: cuánto al mes para llegar a tiempo y dónde deberías ir
+  const g = { id: 'g1', name: 'Viaje', saved: 300000, target: 1201000, by: '2027-03-31', date: '2026-12-01' }
+  let p = goalPlan(g, '2026-12-09')
+  assert.deepEqual([p.left, p.done, p.perMonth, p.late], [901000, false, 226000, false])   // dic, ene, feb y mar; redondeado a miles hacia arriba
+  assert.ok(p.expected > 0.05 && p.expected < 0.1)
+  assert.equal(goalPlan({ ...g, saved: 1201000 }).done, true)
+  assert.equal(goalPlan(g, '2027-04-02').late, true)
+  assert.deepEqual(goalPlan({ id: 'g2', name: 'Colchón', saved: 50, date: '2026-12-01' }), { left: null, done: false, perMonth: null, expected: null, late: false })
+}
+console.log('check-finance: deudas y metas ok')

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { House, ReceiptText, CreditCard, Target, Settings, Plus, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { House, ReceiptText, CreditCard, Target, PiggyBank, Settings, Plus, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { Brand, Money } from './ui'
 import { ld, sv } from '../finance'
 
@@ -8,6 +8,7 @@ export const TABS = [
   { id: 'movimientos', label: 'Movimientos', Icon: ReceiptText },
   { id: 'tarjeta',     label: 'Tarjeta',     Icon: CreditCard },
   { id: 'presupuesto', label: 'Presupuesto', Icon: Target },
+  { id: 'metas',       label: 'Metas',       Icon: PiggyBank },   // ahorros y deudas propias
   { id: 'ajustes',     label: 'Ajustes',     Icon: Settings },   // en móvil se abre desde el avatar de arriba
 ]
 
@@ -38,7 +39,7 @@ export default function Nav({ active, onChange, onAdd, addLabel, balance, brandS
     return () => window.removeEventListener('resize', place)
   }, [active, mini])
 
-  // Atajos de teclado en escritorio: 1–5 cambian de sección (igual que Mi semestre); [ contrae o abre la barra
+  // Atajos de teclado en escritorio: 1–6 cambian de sección (igual que Mi semestre); [ contrae o abre la barra
   useEffect(() => {
     const onKey = e => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.target?.closest?.('input, textarea, select, [contenteditable], dialog[open]')) return
