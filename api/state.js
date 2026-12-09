@@ -19,6 +19,24 @@ async function userId(req) {
   } catch { return null }
 }
 
+// Forma del documento que guarda la app (App.jsx → onChange). Solo esas claves; tx es obligatoria.
+const obj = v => !!v && typeof v === 'object' && !Array.isArray(v)
+const LISTS = ['tx', 'budgets', 'cardTx', 'accounts', 'transfers']
+const MAPS = ['cardPaid', 'owedArchived']
+// Tolerante con lo que pudieron dejar versiones viejas (monto null por un parseFloat vacío, fecha vacía), para no bloquear el guardado.
+const item = t => obj(t) && (t.amount == null || Number.isFinite(t.amount)) && (t.date === undefined || /^(\d{4}-\d{2}-\d{2})?$/.test(t.date))
+export function validState(d) {
+  if (!obj(d) || !Array.isArray(d.tx)) return false
+  for (const [k, v] of Object.entries(d)) {
+    if (LISTS.includes(k)) { if (!Array.isArray(v) || !v.every(item)) return false }
+    else if (MAPS.includes(k)) { if (!obj(v) || !Object.values(v).every(x => x === null || typeof x !== 'object')) return false }
+    else if (k === 'cats') { if (!obj(v) || !Object.values(v).every(l => Array.isArray(l) && l.every(obj))) return false }
+    else if (k === 'card') { if (v !== null && !obj(v)) return false }
+    else return false
+  }
+  return true
+}
+
 // Datos de cada persona: que ningún navegador ni caché intermedia los guarde.
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'private, no-store' } })
 
@@ -38,7 +56,7 @@ export async function PUT(req) {
   if (body.length > 2_000_000) return json({ error: 'Too large' }, 413)
   let data
   try { data = JSON.parse(body) } catch { return json({ error: 'Invalid JSON' }, 400) }
-  if (!data || typeof data !== 'object' || !Array.isArray(data.tx)) return json({ error: 'Invalid state' }, 400)
+  if (!validState(data)) return json({ error: 'Invalid state' }, 400)
   await sql`
     insert into finanzas_state (user_id, data, updated_at) values (${id}, ${JSON.stringify(data)}::jsonb, now())
     on conflict (user_id) do update set data = excluded.data, updated_at = now()`

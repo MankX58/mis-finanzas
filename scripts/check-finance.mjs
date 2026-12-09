@@ -103,3 +103,18 @@ console.log('check-finance: cuentas ok')
   assert.equal(monthTotals(tx, '').bal, 700)           // global: aún te quedan 700
 }
 console.log('check-finance: global ok')
+
+// ─── la API solo guarda documentos con la forma de la app
+{
+  process.env.NEON_AUTH_BASE_URL ||= 'https://example.invalid'
+  const { validState } = await import('../api/state.js')
+  const { DEFAULT_CATS } = await import('../src/finance.js')
+  const ok = { tx: [{ id: '1', type: 'expense', amount: 5, date: '2026-11-02', who: 'Ana', settled: true }], budgets: [{ category: 'comida', amount: 9 }],
+    cats: DEFAULT_CATS, card: { cutDay: 22, payDay: 14 }, cardTx: [], cardPaid: { '2026-11-22': true }, owedArchived: { '2026-10-22': false }, accounts: [], transfers: [] }
+  assert.equal(validState(ok), true)
+  assert.equal(validState({ tx: [{ id: 'v', amount: null, date: '' }] }), true)   // datos viejos: no se bloquean
+  for (const bad of [null, [], {}, { tx: {} }, { ...ok, extra: 1 }, { tx: [{ amount: '5' }] }, { tx: [{ date: '2/11/2026' }] }, { tx: ['x'] },
+    { ...ok, card: [] }, { ...ok, cardPaid: [] }, { ...ok, owedArchived: { a: {} } }, { ...ok, cats: { expense: {} } }])
+    assert.equal(validState(bad), false, JSON.stringify(bad)?.slice(0, 60))
+  console.log('check-finance: validación de la API ok')
+}
