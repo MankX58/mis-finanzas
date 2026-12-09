@@ -1,7 +1,7 @@
 // Enlaces discretos a las otras apps del mismo autor (cada app es independiente). Copia en cada app: si cambias URLs, cámbialas en las 3.
 const OTHERS = [
   { name: 'Mi Espacio', note: 'Tareas y entreno', accent: '#df9aa7', dev: 'http://localhost:3000', prod: 'https://mi-espacio-mankx.vercel.app' },
-  { name: 'Mi semestre', note: 'Planner universitario', accent: '#8b9cff', dev: 'http://localhost:3001', prod: 'https://gestion-universitaria-fikx.vercel.app' },
+  { name: 'Mi semestre', note: 'Planner universitario', accent: '#8b9cff', dev: 'http://localhost:3001', prod: 'https://misemestre.vercel.app' },
 ]
 
 export default function OtherApps() {
