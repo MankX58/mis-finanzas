@@ -346,6 +346,7 @@ h1,h2,h3{font-weight:600;letter-spacing:-.01em}
 .disclose summary svg{width:18px;height:18px;transition:transform .3s var(--snap)}
 .disclose[open] summary svg{transform:rotate(180deg)}
 .disclose-body{display:grid;gap:18px;padding:6px 0 4px;animation:reveal .32s var(--ease)}
+.disclose-h{display:flex;align-items:center;min-height:48px;margin:0;color:var(--text-2);font-weight:600;font-size:.95rem}   /* en PC el desglose ya está abierto: título, no botón */
 
 .hide-m{display:none!important}
 @media (min-width:640px){.hide-m{display:inline-flex!important}}

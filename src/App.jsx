@@ -8,7 +8,7 @@ import Movimientos from './views/Movimientos'
 import Tarjeta from './views/Tarjeta'
 import Presupuesto from './views/Presupuesto'
 import Ajustes from './views/Ajustes'
-import { thisMonth, monthTotals, peopleSummary, personKey, setPersonCycleSettled, accountBalances, dayShort } from './finance'
+import { thisMonth, monthTotals, peopleSummary, personKey, setPersonCycleSettled, accountBalances, dayShort, fmt, today } from './finance'
 
 const NO_FILTERS = { q: '', type: '', cat: '', month: '', acc: '' }
 // La pestaña vive en la URL (#tarjeta…): el botón Atrás de Android vuelve a la anterior en vez de cerrar la app.
@@ -56,7 +56,12 @@ export default function App({ user, initial, onChange, onSignOut }) {
   useEffect(() => { window.scrollTo({ top: 0 }) }, [tab])
 
   const getCat = useCallback((type, id) => cats[type]?.find(c => c.id === id) || { id, name: 'Sin categoría', color: '#8c919b' }, [cats])
-  const people = useMemo(() => peopleSummary(cardTx), [cardTx])
+  // Quién te debe: compras de la tarjeta y gastos normales que pagaste por otra persona (`src` dice de dónde viene).
+  const people = useMemo(() => peopleSummary([
+    ...cardTx.filter(t => t.who).map(t => ({ ...t, src: 'card' })),
+    ...tx.filter(t => t.who).map(t => ({ ...t, src: 'tx' })),
+  ]), [cardTx, tx])
+  const canonWho = w => people.find(p => p.key === personKey(w))?.name || w   // «mamá» y «Mamá» son la misma persona
   const balance = useMemo(() => monthTotals(tx, '').bal, [tx]) // saldo total, todos los meses
   const balances = useMemo(() => accountBalances(accounts, tx, transfers), [accounts, tx, transfers])
   const unassigned = useMemo(() => tx.filter(t => !accounts.some(a => a.id === t.account)).length, [tx, accounts])
@@ -73,10 +78,11 @@ export default function App({ user, initial, onChange, onSignOut }) {
 
   // ─── movimientos ───────────────────────────────────────────────────────────
   const saveTx = t => {
+    if (t.who) t = { ...t, who: canonWho(t.who) }
     if (t.id) setTx(p => p.map(x => (x.id === t.id ? { ...x, ...t } : x)))
     else setTx(p => [...p, { ...t, id: Date.now().toString() }])
     setTxSheet(null)
-    say(t.id ? 'Movimiento actualizado' : 'Movimiento guardado')
+    say(t.id ? 'Movimiento actualizado' : t.who ? `Anotado: ${t.who} te debe ${fmt(t.amount)}` : 'Movimiento guardado')
   }
   const deleteTx = id => {
     const gone = tx.find(t => t.id === id)
@@ -159,8 +165,7 @@ export default function App({ user, initial, onChange, onSignOut }) {
   // ─── tarjeta ───────────────────────────────────────────────────────────────
   const saveCard = c => { setCard(c); setCardSheet(false); say('Tarjeta guardada') }
   const saveCardTx = t => {
-    const known = people.find(p => p.key === personKey(t.who))
-    const who = known ? known.name : t.who                        // «mamá» y «Mamá» son la misma persona
+    const who = canonWho(t.who)
     if (t.id) setCardTx(p => p.map(x => (x.id === t.id ? { ...x, ...t, who } : x)))
     else setCardTx(p => [...p, { ...t, who, id: Date.now().toString() }])
     setCardTxSheet(null)
@@ -177,6 +182,25 @@ export default function App({ user, initial, onChange, onSignOut }) {
     setCardTx(p => setPersonCycleSettled(p, key, value, card.cutDay, cut))
     say(value ? 'Cuentas de este ciclo saldadas ✓' : 'Cuentas de este ciclo reabiertas')
   }
+  // ─── lo que te deben (tarjeta + gastos normales) ─────────────────────────────
+  // Un gasto cobrado vuelve a tu saldo el día que lo marcas; una compra de la tarjeta cobrada no toca tus cuentas.
+  const toggleOwed = item => {
+    if (item.src === 'card') return toggleSettled(item.id)
+    const on = !item.settled
+    setTx(p => p.map(t => (t.id === item.id ? { ...t, settled: on || undefined, settledOn: on ? today() : undefined } : t)))
+    say(on ? `${item.who} te pagó ${fmt(item.amount)} · volvió a tu saldo` : `Otra vez pendiente: ${item.who} te debe ${fmt(item.amount)}`)
+  }
+  const settleAllOwed = key => {
+    const prevTx = tx, prevCard = cardTx
+    const due = t => !t.settled && t.who && personKey(t.who) === key
+    const back = tx.filter(due).reduce((a, t) => a + t.amount, 0)
+    setTx(p => p.map(t => (due(t) ? { ...t, settled: true, settledOn: today() } : t)))
+    setCardTx(p => p.map(t => (due(t) ? { ...t, settled: true } : t)))
+    const name = people.find(p => p.key === key)?.name
+    say(back ? `${name} te pagó todo · +${fmt(back)} a tu saldo` : `${name} te pagó todo`, () => { setTx(prevTx); setCardTx(prevCard) })
+  }
+  const editOwed = item => (item.src === 'card' ? setCardTxSheet({ id: item.id }) : setTxSheet({ id: item.id }))
+
   const archiveCut = (cut, value) => {
     const prev = owedArchived[cut]
     setOwedArchived(p => ({ ...p, [cut]: value }))
@@ -208,10 +232,11 @@ export default function App({ user, initial, onChange, onSignOut }) {
     <main className="main">
       <div key={tab}>
         {tab === 'resumen' && <Resumen tx={tx} accounts={accounts} balances={balances} getCat={getCat} month={month} setMonth={setMonth} card={card} cardTx={cardTx} cardPaid={cardPaid}
+          people={people} onToggleOwed={toggleOwed} onSettleAllOwed={settleAllOwed} onEditOwed={editOwed}
           goTo={goTo} onSetupCard={() => setCardSheet(true)} onEdit={id => setTxSheet({ id })} onDelete={deleteTx} onAdd={() => setTxSheet({ id: null })} />}
         {tab === 'movimientos' && <Movimientos tx={tx} transfers={transfers} accounts={accounts} balances={balances} cats={cats} getCat={getCat} filters={filters} setFilters={setFilters}
           onEditTransfer={id => setTxSheet({ transferId: id })} onNewAccount={() => setAccSheet({ account: null })}
-          onEdit={id => setTxSheet({ id })} onDelete={deleteTx} onAdd={() => setTxSheet({ id: null })} />}
+          onEdit={id => setTxSheet({ id })} onDelete={deleteTx} onSettle={toggleOwed} onAdd={() => setTxSheet({ id: null })} />}
         {tab === 'tarjeta' && <Tarjeta card={card} cardTx={cardTx} cardPaid={cardPaid} owedArchived={owedArchived} onArchiveCut={archiveCut} onAutoArchived={autoArchived} getCat={getCat}
           onSetup={() => setCardSheet(true)} onAdd={() => setCardTxSheet({ id: null })} onEdit={id => setCardTxSheet({ id })} onDelete={deleteCardTx}
           onToggleSettled={toggleSettled} onSettlePerson={settlePerson} onTogglePaid={togglePaid} />}
@@ -237,7 +262,7 @@ export default function App({ user, initial, onChange, onSignOut }) {
 
       {page}
 
-      <TxSheet open={!!txSheet} onClose={() => setTxSheet(null)} tx={editingTx} transfer={editingTransfer} cats={cats} accounts={accounts}
+      <TxSheet open={!!txSheet} onClose={() => setTxSheet(null)} tx={editingTx} transfer={editingTransfer} cats={cats} accounts={accounts} people={people}
         onSave={saveTx} onDelete={deleteTx} onSaveTransfer={saveTransfer} onDeleteTransfer={deleteTransfer} />
       <AccountSheet open={!!accSheet} onClose={() => setAccSheet(null)} account={accSheet?.account} unassigned={unassigned} onSave={saveAccount} onDelete={deleteAccount} />
       <BudgetSheet open={!!budgetSheet} onClose={() => setBudgetSheet(null)} budget={budgetSheet?.budget} cats={cats} onSave={saveBudget} onDelete={deleteBudget} />

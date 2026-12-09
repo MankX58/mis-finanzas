@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ArrowRight, ChevronDown, ChevronRight, CreditCard, PiggyBank, TrendingDown, TrendingUp, ReceiptText, Wallet } from 'lucide-react'
 import { MonthSwitch } from '../components/MonthHead'
 import TxRow from '../components/TxRow'
+import OwedPanel from '../components/Owed'
 import { Empty, Money, Seg, Tabs } from '../components/ui'
 import { ChartPanel, Legend } from '../components/charts/kit'
 import Donut from '../components/charts/Donut'
@@ -16,7 +17,7 @@ import {
 const WEEKDAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
 const CHARTS = [{ value: 'ritmo', label: 'Ritmo' }, { value: 'meses', label: '6 meses' }, { value: 'dias', label: 'Por día' }]
 
-export default function Resumen({ tx, accounts = [], balances = {}, getCat, month, setMonth, card, cardTx, cardPaid, goTo, onSetupCard, onEdit, onDelete, onAdd }) {
+export default function Resumen({ tx, accounts = [], balances = {}, getCat, month, setMonth, card, cardTx, cardPaid, people = [], onToggleOwed, onSettleAllOwed, onEditOwed, goTo, onSetupCard, onEdit, onDelete, onAdd }) {
   const [active, setActive] = useState(null)
   const [allCats, setAllCats] = useState(false)
   const [mode, setModeState] = useState(() => ld('mf_resumen_mode', 'global'))
@@ -24,6 +25,14 @@ export default function Resumen({ tx, accounts = [], balances = {}, getCat, mont
   const [chart, setChartState] = useState(() => ld('mf_resumen_chart', 'ritmo'))
   const setChart = c => { setChartState(c); sv('mf_resumen_chart', c) }
   const isGlobal = mode === 'global'
+  // En PC el resumen va al lado de otra columna: el desglose se muestra siempre (plegado dejaba un hueco). En el celular, plegado.
+  const [wide, setWide] = useState(() => matchMedia('(min-width:900px)').matches)
+  useEffect(() => {
+    const mq = matchMedia('(min-width:900px)')
+    const on = () => setWide(mq.matches)
+    mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [])
   const now = thisMonth()
   const T = useMemo(() => monthTotals(tx, month), [tx, month])
   const P = useMemo(() => monthTotals(tx, shiftMonth(month, -1)), [tx, month])
@@ -136,6 +145,26 @@ export default function Resumen({ tx, accounts = [], balances = {}, getCat, mont
   }
   const A = analysis[chart] || analysis.ritmo
 
+  // Desglose del saldo: abierto en PC, plegado en el celular
+  const breakdown = (
+    <div className="disclose-body">
+      <Seg full label="Qué contar" value={mode} onChange={setMode}
+        options={[{ value: 'global', label: 'Todo el tiempo' }, { value: 'month', label: `Solo ${monthName(month)}` }]} />
+      <div className="ledger">
+        <div className="lrow"><span className="lbl">Entró</span><i className="leader" /><span className="val num pos">+{fmt(B.inc)}</span></div>
+        <div className="lrow"><span className="lbl">Salió</span><i className="leader" />
+          {!isGlobal && expDelta !== null && <span className={`delta ${expDelta <= 0 ? 'good' : 'bad'}`}>{expDelta <= 0 ? <TrendingDown aria-hidden="true" /> : <TrendingUp aria-hidden="true" />}{Math.abs(expDelta)}% vs {prevName}</span>}
+          <span className="val num neg">−{fmt(B.exp)}</span></div>
+        {B.lent > 0 && <div className="lrow"><span className="lbl">Pagaste por otras personas</span><i className="leader" /><span className="val num neg">−{fmt(B.lent)}</span></div>}
+        {B.back > 0 && <div className="lrow"><span className="lbl">Te devolvieron</span><i className="leader" /><span className="val num pos">+{fmt(B.back)}</span></div>}
+        <div className="lrow total"><span className="lbl">Tienes</span><i className="leader" /><span className={`val num ${B.bal >= 0 ? 'pos' : 'neg'}`}>{fmtSigned(B.bal)}</span></div>
+        <div className="lrow"><span className="lbl">{debtNow ? 'Debes en la tarjeta (solo lo tuyo)' : 'Compraste con tarjeta (solo lo tuyo)'}</span><i className="leader" /><span className="val num neg">−{fmt(cardOwn)}</span></div>
+        <div className="lrow total"><span className="lbl">Te quedan después de la tarjeta</span><i className="leader" /><span className={`val num ${withCard >= 0 ? 'pos' : 'neg'}`}>{fmtSigned(withCard)}</span></div>
+      </div>
+      <p className="muted small">{isGlobal ? 'Todo lo que ha entrado menos todo lo que ha salido, desde el primer movimiento.' : `Solo los ingresos y gastos de ${monthTitle(month)}.`}</p>
+    </div>
+  )
+
   return (
     <div className="view">
       <header className="pagehead rise"><div><h1>Inicio</h1><p>Así va tu dinero hoy.</p></div></header>
@@ -161,23 +190,9 @@ export default function Resumen({ tx, accounts = [], balances = {}, getCat, mont
           </p>
           {saved !== null && <span className={`delta ${saved >= 0 ? 'good' : 'bad'}`}><PiggyBank aria-hidden="true" />{saved >= 0 ? `Ahorraste el ${saved}% de lo que entró` : 'Gastaste más de lo que entró'}</span>}
 
-          <details className="disclose">
-            <summary>Ver cómo se calcula<ChevronDown aria-hidden="true" /></summary>
-            <div className="disclose-body">
-              <Seg full label="Qué contar" value={mode} onChange={setMode}
-                options={[{ value: 'global', label: 'Todo el tiempo' }, { value: 'month', label: `Solo ${monthName(month)}` }]} />
-              <div className="ledger">
-                <div className="lrow"><span className="lbl">Entró</span><i className="leader" /><span className="val num pos">+{fmt(B.inc)}</span></div>
-                <div className="lrow"><span className="lbl">Salió</span><i className="leader" />
-                  {!isGlobal && expDelta !== null && <span className={`delta ${expDelta <= 0 ? 'good' : 'bad'}`}>{expDelta <= 0 ? <TrendingDown aria-hidden="true" /> : <TrendingUp aria-hidden="true" />}{Math.abs(expDelta)}% vs {prevName}</span>}
-                  <span className="val num neg">−{fmt(B.exp)}</span></div>
-                <div className="lrow total"><span className="lbl">Tienes</span><i className="leader" /><span className={`val num ${B.bal >= 0 ? 'pos' : 'neg'}`}>{fmtSigned(B.bal)}</span></div>
-                <div className="lrow"><span className="lbl">{debtNow ? 'Debes en la tarjeta (solo lo tuyo)' : 'Compraste con tarjeta (solo lo tuyo)'}</span><i className="leader" /><span className="val num neg">−{fmt(cardOwn)}</span></div>
-                <div className="lrow total"><span className="lbl">Te quedan después de la tarjeta</span><i className="leader" /><span className={`val num ${withCard >= 0 ? 'pos' : 'neg'}`}>{fmtSigned(withCard)}</span></div>
-              </div>
-              <p className="muted small">{isGlobal ? 'Todo lo que ha entrado menos todo lo que ha salido, desde el primer movimiento.' : `Solo los ingresos y gastos de ${monthTitle(month)}.`}</p>
-            </div>
-          </details>
+          {wide
+            ? <div className="disclose"><h3 className="disclose-h">Cómo se calcula</h3>{breakdown}</div>
+            : <details className="disclose"><summary>Ver cómo se calcula<ChevronDown aria-hidden="true" /></summary>{breakdown}</details>}
         </section>
 
         <div className="home-aside">
@@ -203,6 +218,8 @@ export default function Resumen({ tx, accounts = [], balances = {}, getCat, mont
             )}
             <ChevronRight className="chev" aria-hidden="true" />
           </button>
+
+          <OwedPanel people={people} card={card} accounts={accounts} getCat={getCat} onToggle={onToggleOwed} onSettleAll={onSettleAllOwed} onEdit={onEditOwed} style={{ '--i': 3 }} />
 
           {accounts.length > 0 && (
             <section className="panel rise" style={{ '--i': 3 }} aria-labelledby="where-h">
@@ -272,7 +289,7 @@ export default function Resumen({ tx, accounts = [], balances = {}, getCat, mont
           </Empty>
         ) : (
           <div className="txlist">
-            {recent.map((t, i) => <TxRow key={t.id} i={i} tx={t} cat={getCat(t.type, t.category)} account={accounts.find(a => a.id === t.account)} onEdit={onEdit} onDelete={onDelete} />)}
+            {recent.map((t, i) => <TxRow key={t.id} i={i} tx={t} cat={getCat(t.type, t.category)} account={accounts.find(a => a.id === t.account)} onEdit={onEdit} onDelete={onDelete} onSettle={onToggleOwed} />)}
           </div>
         )}
       </section>

@@ -118,3 +118,24 @@ console.log('check-finance: global ok')
     assert.equal(validState(bad), false, JSON.stringify(bad)?.slice(0, 60))
   console.log('check-finance: validación de la API ok')
 }
+
+// ─── gastos pagados por otra persona: salen de tu saldo, no son gasto tuyo y vuelven el día que te pagan
+{
+  const { monthTotals, accountBalances, dailyExpenses, peopleSummary } = await import('../src/finance.js')
+  const tx = [
+    { id: '1', type: 'income', amount: 1000, date: '2026-11-01', account: 'bank' },
+    { id: '2', type: 'expense', amount: 100, date: '2026-11-02', category: 'comida', account: 'bank' },
+    { id: '3', type: 'expense', amount: 300, date: '2026-11-03', category: 'comida', who: 'Mamá', account: 'bank' },
+    { id: '4', type: 'expense', amount: 50, date: '2026-11-04', category: 'ocio', who: 'Ana', settled: true, settledOn: '2026-12-01', account: 'bank' },
+  ]
+  const nov = monthTotals(tx, '2026-11')
+  assert.deepEqual([nov.exp, nov.lent, nov.back, nov.bal, nov.byCat.comida, nov.byCat.ocio], [100, 350, 0, 550, 100, undefined])
+  const dic = monthTotals(tx, '2026-12')
+  assert.deepEqual([dic.back, dic.bal], [50, 50])                 // lo de Ana vuelve en diciembre, cuando pagó
+  assert.equal(monthTotals(tx, '').bal, 1000 - 100 - 300)        // global: solo falta lo de Mamá
+  assert.equal(accountBalances([{ id: 'bank', initial: 0 }], tx).bank, 600)   // misma cuenta, mismo número
+  assert.equal(dailyExpenses(tx, '2026-11')[2], 0)               // el préstamo no cuenta en tu ritmo de gasto
+  const ppl = peopleSummary([...tx, { id: '5', amount: 70, date: '2026-11-05', who: 'mamá' }])   // tarjeta + efectivo, misma persona
+  assert.deepEqual(ppl.map(p => [p.name, p.pending, p.settled]), [['Mamá', 370, 0], ['Ana', 0, 50]])
+}
+console.log('check-finance: me deben ok')

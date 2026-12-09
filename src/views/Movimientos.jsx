@@ -7,7 +7,7 @@ import { fmt, fmtSigned, dayLabel, monthTitle, thisMonth } from '../finance'
 
 const PAGE = 40, ANIM = 12
 
-export default function Movimientos({ tx, transfers = [], accounts = [], balances = {}, cats, getCat, filters, setFilters, onEdit, onEditTransfer, onDelete, onAdd }) {
+export default function Movimientos({ tx, transfers = [], accounts = [], balances = {}, cats, getCat, filters, setFilters, onEdit, onEditTransfer, onDelete, onSettle, onAdd }) {
   const [sheet, setSheet] = useState(false)
   const { q, type, cat, month, acc = '' } = filters
   const set = patch => setFilters(f => ({ ...f, ...patch }))
@@ -24,7 +24,7 @@ export default function Movimientos({ tx, transfers = [], accounts = [], balance
       .filter(t => !type || t.type === type)
       .filter(t => !cat || t.category === cat)
       .filter(inAcc)
-      .filter(t => !s || (t.note || '').toLowerCase().includes(s) || getCat(t.type, t.category).name.toLowerCase().includes(s))
+      .filter(t => !s || (t.note || '').toLowerCase().includes(s) || (t.who || '').toLowerCase().includes(s) || getCat(t.type, t.category).name.toLowerCase().includes(s))
       .map(t => ({ kind: 'tx', t }))
     // las transferencias solo aparecen cuando no se filtra por tipo ni categoría (no son ingreso ni gasto)
     const moves = type || cat || acc === 'none' ? [] : transfers
@@ -141,7 +141,7 @@ export default function Movimientos({ tx, transfers = [], accounts = [], balance
               <div className="txlist">
                 {g.items.map(({ kind, t }, i) => kind === 'move'
                   ? <TransferRow key={'m' + t.id} i={gi + i} anim={row++ < ANIM} t={t} from={accOf(t.from)} to={accOf(t.to)} onEdit={onEditTransfer} />
-                  : <TxRow key={t.id} i={gi + i} anim={row++ < ANIM} tx={t} cat={getCat(t.type, t.category)} account={hasAcc ? accOf(t.account) : null} onEdit={onEdit} onDelete={onDelete} />)}
+                  : <TxRow key={t.id} i={gi + i} anim={row++ < ANIM} tx={t} cat={getCat(t.type, t.category)} account={hasAcc ? accOf(t.account) : null} onEdit={onEdit} onDelete={onDelete} onSettle={onSettle} />)}
               </div>
             </section>
           )

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { CircleAlert, Trash2, Users, ArrowRight, ArrowDownRight, ArrowUpRight, ArrowLeftRight, CalendarDays } from 'lucide-react'
 import { Sheet, MoneyInput, Seg } from './ui'
-import { SWATCHES, CARD_COLORS, ACCOUNT_COLORS, fmt, today, addDays, cycleOf, payDateOf, dayShort, relDays, diffDays } from '../finance'
+import { SWATCHES, CARD_COLORS, ACCOUNT_COLORS, fmt, today, addDays, cycleOf, payDateOf, dayShort, relDays, diffDays, personKey } from '../finance'
 
 const Err = ({ children }) => children ? <p className="err" role="alert"><CircleAlert size={15} />{children}</p> : null
 
@@ -65,17 +65,42 @@ function DateField({ id, value, onChange, label = '¿Cuándo fue?' }) {
   )
 }
 
+/** «Es de otra persona»: interruptor y nombre, con las personas conocidas a un toque. */
+function WhoField({ id, on, onToggle, who, setWho, people, title, sub, label }) {
+  return (
+    <>
+      <div className="field">
+        <button type="button" className="switch" aria-pressed={on} onClick={onToggle}>
+          <span className="knob" aria-hidden="true" />
+          <span><b>{title}</b><small>{sub}</small></span>
+        </button>
+      </div>
+      {on && (
+        <div className="field">
+          <label htmlFor={id}>{label}</label>
+          <input id={id} className="input" placeholder="Ej: Mamá" value={who} onChange={e => setWho(e.target.value)} autoComplete="off" />
+          {people.length > 0 && (
+            <div className="chips" style={{ marginTop: 2 }}>
+              {people.map(p => <button key={p.key} type="button" className="chip" aria-pressed={personKey(who) === p.key} onClick={() => setWho(p.name)}><Users aria-hidden="true" />{p.name}</button>)}
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  )
+}
+
 // ─── MOVIMIENTO ──────────────────────────────────────────────────────────────
-export function TxSheet({ open, onClose, tx, transfer, cats, accounts = [], onSave, onDelete, onSaveTransfer, onDeleteTransfer }) {
+export function TxSheet({ open, onClose, tx, transfer, cats, accounts = [], people = [], onSave, onDelete, onSaveTransfer, onDeleteTransfer }) {
   const title = transfer ? 'Editar movimiento entre cuentas' : tx ? 'Editar movimiento' : 'Registrar movimiento'
   return (
     <Sheet open={open} onClose={onClose} title={title}>
-      <TxForm tx={tx} transfer={transfer} cats={cats} accounts={accounts} onClose={onClose} onSave={onSave} onDelete={onDelete}
+      <TxForm tx={tx} transfer={transfer} cats={cats} accounts={accounts} people={people} onClose={onClose} onSave={onSave} onDelete={onDelete}
         onSaveTransfer={onSaveTransfer} onDeleteTransfer={onDeleteTransfer} />
     </Sheet>
   )
 }
-function TxForm({ tx, transfer, cats, accounts, onClose, onSave, onDelete, onSaveTransfer, onDeleteTransfer }) {
+function TxForm({ tx, transfer, cats, accounts, people, onClose, onSave, onDelete, onSaveTransfer, onDeleteTransfer }) {
   const hasAcc = accounts.length > 0
   const canTransfer = accounts.length >= 2 && !tx                 // un gasto ya guardado no se convierte en transferencia
   const [type, setType] = useState(transfer ? 'transfer' : tx?.type || 'expense')
@@ -87,6 +112,8 @@ function TxForm({ tx, transfer, cats, accounts, onClose, onSave, onDelete, onSav
   const [cat, setCat] = useState(tx?.category || cats[tx?.type || 'expense']?.[0]?.id || '')
   const [note, setNote] = useState(src?.note || '')
   const [date, setDate] = useState(src?.date || today())
+  const [lend, setLend] = useState(!!tx?.who)
+  const [who, setWho] = useState(tx?.who || '')
   const [err, setErr] = useState('')
   const isTransfer = type === 'transfer'
   const changeType = t => { setType(t); setErr(''); if (t !== 'transfer') setCat(cats[t]?.[0]?.id || '') }
@@ -99,8 +126,12 @@ function TxForm({ tx, transfer, cats, accounts, onClose, onSave, onDelete, onSav
       return onSaveTransfer({ id: transfer?.id, from, to, amount: Number(amount), note: note.trim(), date: date || today() })
     }
     if (!cat) return setErr('Crea una categoría primero.')
+    const w = type === 'expense' && lend ? who.trim() : ''
+    if (type === 'expense' && lend && !w) return setErr('Indica quién te lo debe.')
+    const kept = !!w && !!tx?.settled && personKey(tx.who) === personKey(w)   // cambiar de persona lo deja pendiente otra vez
     rememberAccount(account)
-    onSave({ id: tx?.id, type, amount: Number(amount), category: cat, note: note.trim(), date: date || today(), account: account || undefined })
+    onSave({ id: tx?.id, type, amount: Number(amount), category: cat, note: note.trim(), date: date || today(), account: account || undefined,
+      who: w || undefined, settled: kept || undefined, settledOn: kept ? tx.settledOn : undefined })
   }
   const types = [{ value: 'expense', label: 'Gasto', cls: 'exp', Icon: ArrowDownRight }, { value: 'income', label: 'Ingreso', cls: 'inc', Icon: ArrowUpRight }]
   if (canTransfer) types.push({ value: 'transfer', label: 'Mover', Icon: ArrowLeftRight })
@@ -126,6 +157,10 @@ function TxForm({ tx, transfer, cats, accounts, onClose, onSave, onDelete, onSav
       )}
       <DateField id="tx-date" value={date} onChange={setDate} />
       <div className="field"><label htmlFor="tx-note">Descripción <span className="muted">(opcional)</span></label><input id="tx-note" className="input" placeholder={isTransfer ? 'Ej: retiro en el cajero' : type === 'income' ? 'Ej: pago de la quincena' : 'Ej: almuerzo con el equipo'} value={note} onChange={e => setNote(e.target.value)} /></div>
+      {type === 'expense' && (
+        <WhoField id="tx-who" on={lend} onToggle={() => { setLend(v => !v); setErr('') }} who={who} setWho={v => { setWho(v); setErr('') }} people={people}
+          title="Lo pagué por otra persona" sub="Sale de tu saldo, pero no cuenta como gasto tuyo. Cuando te pague, vuelve a tu saldo." label="¿Quién te lo debe?" />
+      )}
       <Err>{err}</Err>
       <Actions onCancel={onClose} label={saveLabel} onDelete={transfer ? () => onDeleteTransfer(transfer.id) : tx ? () => onDelete(tx.id) : null} />
     </form>
@@ -324,23 +359,8 @@ function CardTxForm({ tx, card, cats, people, onClose, onSave, onDelete }) {
       <DateField id="ct-date" label="¿Cuándo compraste?" value={date} onChange={setDate} />
       <div className="field"><label htmlFor="ct-note">Descripción <span className="muted">(opcional)</span></label><input id="ct-note" className="input" placeholder="Ej: zapatos de mamá" value={note} onChange={e => setNote(e.target.value)} /></div>
       {cut && <p className="hint">Entra al ciclo que cierra el {dayShort(cut)} · se paga el {dayShort(payDateOf(cut, card.payDay))} ({relDays(diffDays(today(), payDateOf(cut, card.payDay)))}).</p>}
-      <div className="field">
-        <button type="button" className="switch" aria-pressed={ext} onClick={() => setExt(v => !v)}>
-          <span className="knob" aria-hidden="true" />
-          <span><b>Es de otra persona</b><small>No cuenta en tu deuda ni en tu mes; se anota aparte para cobrarla.</small></span>
-        </button>
-      </div>
-      {ext && (
-        <div className="field">
-          <label htmlFor="ct-who">¿De quién es?</label>
-          <input id="ct-who" className="input" placeholder="Ej: Mamá" value={who} onChange={e => { setWho(e.target.value); setErr('') }} autoComplete="off" />
-          {people.length > 0 && (
-            <div className="chips" style={{ marginTop: 2 }}>
-              {people.map(p => <button key={p.key} type="button" className="chip" aria-pressed={who.trim().toLowerCase() === p.key} onClick={() => setWho(p.name)}><Users aria-hidden="true" />{p.name}</button>)}
-            </div>
-          )}
-        </div>
-      )}
+      <WhoField id="ct-who" on={ext} onToggle={() => setExt(v => !v)} who={who} setWho={v => { setWho(v); setErr('') }} people={people}
+        title="Es de otra persona" sub="No cuenta en tu deuda ni en tu mes; se anota aparte para cobrarla." label="¿De quién es?" />
       <Err>{err}</Err>
       <Actions onCancel={onClose} onDelete={tx ? () => onDelete(tx.id) : null} label={tx ? 'Guardar cambios' : 'Guardar compra'} />
     </form>

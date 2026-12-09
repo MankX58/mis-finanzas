@@ -82,22 +82,26 @@ export function sv(k, v) {
 }
 
 // ─── ESTADÍSTICAS MENSUALES ──────────────────────────────────────────────────
+// Un gasto con `who` lo pagaste tú por otra persona: sale de tu saldo (`lent`), pero no es gasto tuyo
+// (no entra en categorías, ritmo ni presupuestos). Cuando te paga (`settled`) vuelve a tu saldo el día `settledOn` (`back`).
 export function monthTotals(tx, ym) {
-  let inc = 0, exp = 0
+  let inc = 0, exp = 0, lent = 0, back = 0
   const byCat = {}
   for (const t of tx) {
+    if (t.who && t.settled && (t.settledOn || t.date).startsWith(ym)) back += t.amount
     if (!t.date.startsWith(ym)) continue
     if (t.type === 'income') inc += t.amount
+    else if (t.who) lent += t.amount
     else { exp += t.amount; byCat[t.category] = (byCat[t.category] || 0) + t.amount }
   }
-  return { inc, exp, bal: inc - exp, byCat }
+  return { inc, exp, lent, back, bal: inc - exp - lent + back, byCat }
 }
 
-/** Gasto por día de un mes (array con daysInMonth posiciones). */
+/** Gasto propio por día de un mes (array con daysInMonth posiciones). */
 export function dailyExpenses(tx, ym) {
   const { y, m } = parse(ym + '-01')
   const out = Array(daysInMonth(y, m)).fill(0)
-  for (const t of tx) if (t.type === 'expense' && t.date.startsWith(ym)) out[parse(t.date).d - 1] += t.amount
+  for (const t of tx) if (t.type === 'expense' && !t.who && t.date.startsWith(ym)) out[parse(t.date).d - 1] += t.amount
   return out
 }
 export const cumulative = arr => { let s = 0; return arr.map(v => (s += v)) }
@@ -217,7 +221,7 @@ export function accountBalances(accounts, tx, transfers = []) {
   for (const a of accounts) bal[a.id] = a.initial || 0
   for (const t of tx) {
     const k = t.account && t.account in bal ? t.account : ''
-    bal[k] += t.type === 'income' ? t.amount : -t.amount
+    bal[k] += t.type === 'income' ? t.amount : t.who && t.settled ? 0 : -t.amount   // préstamo cobrado: salió y volvió a la misma cuenta
   }
   for (const t of transfers) {
     if (t.from in bal) bal[t.from] -= t.amount
