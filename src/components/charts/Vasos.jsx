@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { fmt } from '../../finance'
 
 const GLASS = 'M7 6H73L67.5 138Q67 146 59 146H21Q13 146 12.5 138Z'
@@ -46,8 +46,15 @@ function Glass({ cat, spent, limit, index, onPick }) {
 }
 
 export default function Vasos({ budgets, expByCat, getCat, onPick }) {
+  // Las olas y burbujas no paran solas: fuera de la pantalla se pausan para no gastar batería.
+  const ref = useRef(null)
+  useEffect(() => {
+    const io = new IntersectionObserver(([e]) => ref.current?.classList.toggle('paused', !e.isIntersecting))
+    io.observe(ref.current)
+    return () => io.disconnect()
+  }, [])
   return (
-    <div className="glasses">
+    <div className="glasses" ref={ref}>
       {budgets.map((b, i) => (
         <Glass key={b.id} index={i} cat={{ ...getCat('expense', b.category), id: b.category }} spent={expByCat[b.category] || 0} limit={b.amount} onPick={() => onPick(b)} />
       ))}
