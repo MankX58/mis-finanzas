@@ -19,7 +19,7 @@ const CHARTS = [{ value: 'ritmo', label: 'Ritmo' }, { value: 'meses', label: '6 
 
 export default function Resumen({ tx, accounts = [], balances = {}, getCat, month, setMonth, card, cardTx, cardPaid, people = [], onToggleOwed, onSettleAllOwed, onEditOwed, goTo, onSetupCard, onEdit, onDelete, onAdd }) {
   const [active, setActive] = useState(null)
-  const [allCats, setAllCats] = useState(false)
+  const [allCats, setAllCats] = useState(true)    // el gráfico de categorías se ve abierto de entrada
   const [mode, setModeState] = useState(() => ld('mf_resumen_mode', 'global'))
   const setMode = m => { setModeState(m); sv('mf_resumen_mode', m) }
   const [chart, setChartState] = useState(() => ld('mf_resumen_chart', 'ritmo'))
