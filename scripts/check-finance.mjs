@@ -240,3 +240,17 @@ console.log('check-finance: te deben por separado ok')
   assert.deepEqual(cardWeek([], 15), [0, 0, 0, 0, 0, 0, 0])
 }
 console.log('check-finance: gráficas de la tarjeta ok')
+
+// ─── exportar la tarjeta: cada compra con su corte, y el resumen cuadra con las filas
+{
+  const { cardExport } = await import('../src/finance.js')
+  const d = cardExport([
+    { amount: 100, date: '2026-11-16', category: 'comida' }, { amount: 40, date: '2026-11-15', category: 'ocio', who: 'Ana', settled: true },
+    { amount: 60, date: '2026-11-20', category: 'ropa', who: 'ana' }, { amount: 9, date: '2026-12-01', category: 'ropa' },
+  ], '2026-11-15', '2026-11-30', 15, t => t.category)
+  assert.deepEqual(d.rows.map(r => r[1]), ['2026-11-15', '2026-12-15', '2026-12-15'])
+  assert.deepEqual([d.own, d.ext, d.total, d.back, d.owed], [100, 100, 200, 40, 60])
+  assert.equal(d.rows.reduce((a, r) => a + r[6], 0), d.total)
+  assert.deepEqual([d.cats, d.people], [[['comida', 100]], [['Ana', 100]]])
+}
+console.log('check-finance: exportar la tarjeta ok')

@@ -1,7 +1,8 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { Archive, ArchiveRestore, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, CreditCard, HandCoins, Pencil, Plus, SlidersHorizontal, Trash2, User, Users, Lock, Unlock, ShoppingBag, X } from 'lucide-react'
+import { Archive, ArchiveRestore, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, CreditCard, Download, HandCoins, Pencil, Plus, SlidersHorizontal, Trash2, User, Users, Lock, Unlock, ShoppingBag, X } from 'lucide-react'
 import CreditCardFace from '../components/CreditCardFace'
 import { Empty, Money, Seg, Sheet, Tabs } from '../components/ui'
+import { ExportSheet } from '../components/Sheets'
 import CardCharts from '../components/CardCharts'
 import {
   fmt, hexAlpha, cardOverview, cycleStart, payDateOf, shiftCycle, cycleStatus, peopleByCycle, peopleSummary, personKey, owedState,
@@ -37,6 +38,7 @@ export default function Tarjeta({ tx = [], onEditPayment, card, cardTx, cardPaid
   const [toggled, setToggled] = useState({})        // cortes abiertos o cerrados a mano: { [cut]: bool }
   const [showArchived, setShowArchived] = useState(false)
   const [optsOpen, setOptsOpen] = useState(false)
+  const [exporting, setExporting] = useState(false)
   const tabsRef = useRef(null)
 
   const co = useMemo(() => card && cardOverview(card, cardTx, cardPaid), [card, cardTx, cardPaid])
@@ -181,11 +183,16 @@ export default function Tarjeta({ tx = [], onEditPayment, card, cardTx, cardPaid
 
       {shownView === 'compras' && (
         <section className="panel" role="tabpanel" aria-label="Compras del ciclo">
-          <div className="panel-h">
+          <div className="panel-h buys-h">
             <h3>Compras del {dayShort(start)} al {dayShort(cut)}</h3>
             <span className="spacer" />
             {filtered && list.length > 0 && <b className="num">{fmt(listTotal)}</b>}
             {filtered && <button className="btn btn-ghost btn-sm" onClick={() => { setFilter('all'); setCatF('') }}><X aria-hidden="true" />Quitar filtros</button>}
+            {cardTx.length > 0 && (
+              <button className="btn btn-ghost btn-sm" onClick={() => setExporting(true)} aria-haspopup="dialog" aria-label="Exportar a Excel" title="Exportar a Excel">
+                <Download aria-hidden="true" /><span className="hide-m">Exportar</span>
+              </button>
+            )}
             <p>{filtered ? `${list.length} de ${cyc.items.length}` : cyc.items.length} compra{cyc.items.length !== 1 ? 's' : ''}</p>
           </div>
           {cyc.items.length > 0 && (
@@ -350,6 +357,8 @@ export default function Tarjeta({ tx = [], onEditPayment, card, cardTx, cardPaid
           )}
         </section>
       )}
+
+      <ExportSheet open={exporting} onClose={() => setExporting(false)} card={card} cycle={[start, cut]} cardTx={cardTx} getCat={getCat} />
 
       {shownView === 'graficas' && (
         <CardCharts card={card} cardTx={cardTx} co={co} cut={cut} onPickCut={setSel} getCat={getCat}

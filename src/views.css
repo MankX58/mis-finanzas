@@ -252,6 +252,8 @@
 .card-aside{display:flex;flex-direction:column;min-width:0}
 @media (min-width:900px){.card-top{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}.card-aside{order:-1}}
 .tabs-anchor{scroll-margin-top:16px}
+.buys-h h3{flex:1 1 10rem}                  /* el título se parte en dos renglones antes que empujar «Exportar» abajo */
+.buys-h .spacer{display:none}
 .ext-badge{background:var(--ext);color:#120f2a}
 .ccard-stage{position:relative;perspective:1100px}
 .ccard{

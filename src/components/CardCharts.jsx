@@ -1,15 +1,21 @@
 import { useMemo, useState } from 'react'
 import { ChartColumn, ReceiptText, TrendingUp, Users } from 'lucide-react'
-import { Empty } from './ui'
+import { Empty, Seg } from './ui'
 import { ChartPanel, Legend } from './charts/kit'
 import Columns from './charts/Columns'
 import CycleStrip from './charts/CycleStrip'
 import Donut from './charts/Donut'
 import Pace from './charts/Pace'
-import { fmt, cyclePace, cardWeek, cycleStart, dayShort, monthShort, payDateOf, peopleSummary, personKey, shiftCycle } from '../finance'
+import { fmt, ld, sv, cyclePace, cardWeek, cycleStart, dayShort, monthShort, payDateOf, peopleSummary, personKey, shiftCycle } from '../finance'
 
 const OWN_EXT = [{ name: 'Tuyo', color: 'var(--own)' }, { name: 'De otros', color: 'var(--ext)' }]
 const LEGEND = OWN_EXT.map(s => ({ label: s.name, color: s.color }))
+// De quién son las compras de la torta. `value` es también el filtro que se abre en «Compras».
+const WHOSE = [
+  { value: 'own', label: 'Lo tuyo', sub: 'Solo lo tuyo', pct: '% de lo tuyo', empty: 'Sin compras tuyas en este ciclo' },
+  { value: 'ext', label: 'De otros', sub: 'Solo lo de otras personas', pct: '% de lo de otros', empty: 'Sin compras de otras personas en este ciclo' },
+  { value: 'all', label: 'Todo', sub: 'Lo tuyo y lo de otros', pct: '% del ciclo', empty: 'Sin compras en este ciclo' },
+]
 const DAYS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']
 const plural = d => (d.endsWith('s') ? d : d + 's')
 const cap = s => s[0].toUpperCase() + s.slice(1)
@@ -35,6 +41,9 @@ function Rank({ rows, total, onPick, active, setActive }) {
 /** Pestaña «Gráficas» de la tarjeta. Todo es del ciclo elegido (`cut`), salvo «Ciclo a ciclo» y «Días de la semana». */
 export default function CardCharts({ card, cardTx, co, cut, onPickCut, getCat, onFilter }) {
   const [active, setActive] = useState(null)
+  const [whose, setWhoseState] = useState(() => ld('mf_tarjeta_torta', 'own'))
+  const setWhose = v => { setWhoseState(v); setActive(null); sv('mf_tarjeta_torta', v) }
+  const W = WHOSE.find(o => o.value === whose) || WHOSE[0]
   const cyc = co.cycles[cut] || { own: 0, ext: 0, items: [] }
   const start = cycleStart(cut, card.cutDay), pay = payDateOf(cut, card.payDay)
   const range = `${dayShort(start)} – ${dayShort(cut)}`
@@ -51,9 +60,10 @@ export default function CardCharts({ card, cardTx, co, cut, onPickCut, getCat, o
 
   const cats = useMemo(() => {
     const sum = {}
-    for (const t of cyc.items) if (!t.who) sum[t.category] = (sum[t.category] || 0) + t.amount
+    for (const t of cyc.items) if (W.value === 'all' || (W.value === 'ext') === !!t.who) sum[t.category] = (sum[t.category] || 0) + t.amount
     return Object.entries(sum).map(([id, value]) => { const c = getCat('expense', id); return { id, value, name: c.name, color: c.color } }).sort((a, b) => b.value - a.value)
-  }, [cyc.items, getCat])
+  }, [cyc.items, getCat, W])
+  const catTotal = cats.reduce((a, c) => a + c.value, 0)
 
   const users = useMemo(() => {
     const colors = new Map(peopleSummary(cardTx).map(p => [p.key, p.color]))     // cada persona conserva su color en todos los ciclos
@@ -95,14 +105,15 @@ export default function CardCharts({ card, cardTx, co, cut, onPickCut, getCat, o
         <Legend items={LEGEND} />
       </ChartPanel>
 
-      <ChartPanel title="¿En qué usas la tarjeta?" sub={`Solo lo tuyo · ${range}`}
-        table={{ head: ['Categoría', 'Gastado', '% de lo tuyo'], rows: cats.map(c => [c.name, fmt(c.value), pct(c.value, cyc.own)]) }}>
+      <ChartPanel title="¿En qué usas la tarjeta?" sub={`${W.sub} · ${range}`}
+        top={<div className="owed-views"><Seg full label="De quién son las compras" value={W.value} onChange={setWhose} options={WHOSE} /></div>}
+        table={{ head: ['Categoría', 'Gastado', W.pct], rows: cats.map(c => [c.name, fmt(c.value), pct(c.value, catTotal)]) }}>
         {cats.length ? (
           <div className="donut-row">
-            <Donut data={cats} total={cyc.own} active={active} setActive={setActive} onPick={id => onFilter('own', id)} centerLabel="Lo tuyo" size={220} />
-            <Rank rows={cats} total={cyc.own} active={active} setActive={setActive} onPick={id => onFilter('own', id)} />
+            <Donut data={cats} total={catTotal} active={active} setActive={setActive} onPick={id => onFilter(W.value, id)} centerLabel={W.label} size={220} />
+            <Rank rows={cats} total={catTotal} active={active} setActive={setActive} onPick={id => onFilter(W.value, id)} />
           </div>
-        ) : <Empty Icon={ReceiptText} title="Sin compras tuyas en este ciclo">Aquí verás en qué categorías se va lo que pagas con la tarjeta.</Empty>}
+        ) : <Empty Icon={ReceiptText} title={W.empty}>Aquí verás en qué categorías se va la plata de la tarjeta.</Empty>}
       </ChartPanel>
 
       <ChartPanel title="¿Quién usa tu tarjeta?" sub={`Compras de cada persona · ${range}`}

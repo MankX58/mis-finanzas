@@ -311,6 +311,20 @@ export function goalPlan(g, t = today()) {
   return { left, done, perMonth, expected, late: timed && t > g.by }
 }
 
+/** Compras de la tarjeta para exportar: filas [fecha, corte, categoría, descripción, de quién, estado, monto] y el resumen del periodo. */
+export function cardExport(cardTx, from, to, cutDay, catName) {
+  const list = cardTx.filter(t => t.date >= from && t.date <= to).sort((a, b) => a.date.localeCompare(b.date))
+  const sum = f => list.reduce((a, t) => a + (f(t) ? t.amount : 0), 0)
+  const byCat = {}
+  for (const t of list) if (!t.who) byCat[catName(t)] = (byCat[catName(t)] || 0) + t.amount
+  return {
+    rows: list.map(t => [t.date, cycleOf(t.date, cutDay), catName(t), t.note || '', t.who || 'Tú', t.who ? (t.settled ? 'Te pagó' : 'Te debe') : '', t.amount]),
+    own: sum(t => !t.who), ext: sum(t => t.who), total: sum(() => true), back: sum(t => t.who && t.settled), owed: sum(t => t.who && !t.settled),
+    cats: Object.entries(byCat).sort((a, b) => b[1] - a[1]),
+    people: peopleSummary(list).map(p => [p.name, p.pending + p.settled]).sort((a, b) => b[1] - a[1]),
+  }
+}
+
 /** Filas para exportar entre dos fechas (incluidas): [fecha, tipo, categoría, descripción, cuenta, persona, monto con signo].
  *  Lo que te devolvió otra persona va en su propia fila el día que te pagó: así la columna Monto suma el balance del periodo. */
 export function exportRows(tx, from, to, catName, accName) {

@@ -555,21 +555,24 @@ const RANGES = [
 const year = iso => iso.slice(0, 4)
 const rangeLabel = (a, b) => year(a) === year(b) ? `del ${dayShort(a)} al ${dayShort(b)} de ${year(b)}` : `del ${dayShort(a)} de ${year(a)} al ${dayShort(b)} de ${year(b)}`
 
+/** Con `card` exporta solo la tarjeta y ofrece primero el ciclo que se está viendo (`cycle`: [desde, hasta]). */
 export function ExportSheet({ open, onClose, ...data }) {
-  return <Sheet open={open} onClose={onClose} title="Exportar a Excel"><ExportForm {...data} onClose={onClose} /></Sheet>
+  return <Sheet open={open} onClose={onClose} title={data.card ? 'Exportar la tarjeta a Excel' : 'Exportar a Excel'}><ExportForm {...data} onClose={onClose} /></Sheet>
 }
-function ExportForm({ tx, transfers, cardTx, accounts, getCat, onClose }) {
+const NONE = []
+function ExportForm({ tx = NONE, transfers = NONE, cardTx, accounts = NONE, card, cycle, getCat, onClose }) {
   const m = thisMonth()
   const span = useMemo(() => {                           // primera y última fecha con algo anotado
     let a = '', b = ''
     for (const t of [...tx, ...transfers, ...cardTx]) { if (!a || t.date < a) a = t.date; if (t.date > b) b = t.date }
     return [a || today(), b > today() ? b : today()]
   }, [tx, transfers, cardTx])
-  const [pick, setPick] = useState('mes')
+  const ranges = cycle ? [{ id: 'ciclo', label: `Ciclo del ${dayShort(cycle[1])}`, of: () => cycle }, ...RANGES] : RANGES
+  const [pick, setPick] = useState(ranges[0].id)
   const [from, setFrom] = useState(m + '-01')
   const [to, setTo] = useState(today())
   const [busy, setBusy] = useState(false)
-  const R = RANGES.find(r => r.id === pick)
+  const R = ranges.find(r => r.id === pick)
   const [a, b] = pick === 'elegir' ? [from, to] : R.of ? R.of(m) : span
   const inR = t => t.date >= a && t.date <= b
   const n = { tx: tx.filter(inR).length, mv: transfers.filter(inR).length, card: cardTx.filter(inR).length }
@@ -579,8 +582,10 @@ function ExportForm({ tx, transfers, cardTx, accounts, getCat, onClose }) {
   const go = async () => {
     setBusy(true)
     try {
-      const { downloadExport } = await import('../export')   // se baja solo al exportar: no pesa en el arranque
-      downloadExport({ tx, transfers, cardTx, accounts, getCat, from: a, to: b, label: rangeLabel(a, b) })
+      const { downloadExport, downloadCard } = await import('../export')   // se baja solo al exportar: no pesa en el arranque
+      const at = { cardTx, getCat, from: a, to: b, label: rangeLabel(a, b) }
+      if (card) downloadCard({ ...at, card })
+      else downloadExport({ ...at, tx, transfers, accounts })
       onClose()
     } finally { setBusy(false) }
   }
@@ -588,7 +593,7 @@ function ExportForm({ tx, transfers, cardTx, accounts, getCat, onClose }) {
     <>
       <div className="field"><span className="lbl" id="ex-l">¿De qué fechas?</span>
         <div className="catpick" role="group" aria-labelledby="ex-l">
-          {RANGES.map(r => <button key={r.id} type="button" className="chip" aria-pressed={pick === r.id} onClick={() => setPick(r.id)}>{r.Icon && <r.Icon aria-hidden="true" />}{r.label}</button>)}
+          {ranges.map(r => <button key={r.id} type="button" className="chip" aria-pressed={pick === r.id} onClick={() => setPick(r.id)}>{r.Icon && <r.Icon aria-hidden="true" />}{r.label}</button>)}
         </div>
       </div>
       {pick === 'elegir' && (
@@ -600,7 +605,7 @@ function ExportForm({ tx, transfers, cardTx, accounts, getCat, onClose }) {
       <p className="hint" aria-live="polite">
         {bad ? 'La fecha de inicio va antes que la final.'
           : empty ? <>No hay nada anotado {rangeLabel(a, b)}.</>
-          : <>{rangeLabel(a, b).replace(/^d/, 'D')}: <b>{what.length > 1 ? what.slice(0, -1).join(', ') + ' y ' + what.at(-1) : what[0]}</b>. Sale un archivo de Excel con un resumen y una hoja para cada cosa; también abre en Google Sheets.</>}
+          : <>{rangeLabel(a, b).replace(/^d/, 'D')}: <b>{what.length > 1 ? what.slice(0, -1).join(', ') + ' y ' + what.at(-1) : what[0]}</b>. Sale un archivo de Excel con un resumen y {card ? 'la lista de compras, con su corte' : 'una hoja para cada cosa'}; también abre en Google Sheets.</>}
       </p>
       <div className="actions">
         <button type="button" className="btn btn-ghost" onClick={onClose}>Cancelar</button>

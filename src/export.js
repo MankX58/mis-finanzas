@@ -1,6 +1,6 @@
 // Arma y descarga el Excel de «Exportar». Se carga solo al exportar: no pesa en el arranque de la app.
 import { workbook } from './xlsx'
-import { exportRows } from './finance'
+import { cardExport, exportRows } from './finance'
 
 const byDate = (a, b) => a.date.localeCompare(b.date)
 const DATE = { h: 'Fecha', w: 12, t: 'date' }, MONEY = { h: 'Monto', w: 15, t: 'money' }
@@ -29,8 +29,24 @@ export function downloadExport({ tx, transfers, cardTx, accounts, getCat, from, 
   if (card.length) sheets.push({ name: 'Tarjeta', cols: [DATE, { h: 'Categoría', w: 18 }, { h: 'Descripción', w: 30 }, { h: 'De quién', w: 14 }, { h: 'Estado', w: 12 }, MONEY],
     rows: card.map(t => [t.date, getCat('expense', t.category).name, t.note || '', t.who || 'Tú', t.who ? (t.settled ? 'Te pagó' : 'Te debe') : '', t.amount]) })
 
+  save(sheets, `mis-finanzas_${from}_a_${to}.xlsx`)
+}
+
+/** Solo la tarjeta: resumen (lo tuyo, lo de otros y quién debe) y una fila por compra con su corte. */
+export function downloadCard({ cardTx, card, getCat, from, to, label }) {
+  const d = cardExport(cardTx, from, to, card.cutDay, t => getCat('expense', t.category).name)
+  save([
+    { name: 'Resumen', title: `Tarjeta ${label}`, rows: [['Tuyo', d.own], ['De otras personas', d.ext], ['Total de compras', d.total, 1],
+      ...(d.ext ? [[], ['Ya te pagaron', d.back], ['Aún te deben', d.owed]] : []),
+      ...(d.cats.length ? [[], ['Lo tuyo por categoría', null, 1], ...d.cats] : []),
+      ...(d.people.length ? [[], ['Compras de otras personas', null, 1], ...d.people] : [])] },
+    { name: 'Compras', rows: d.rows, cols: [DATE, { h: 'Corte', w: 12, t: 'date' }, { h: 'Categoría', w: 18 }, { h: 'Descripción', w: 34 }, { h: 'De quién', w: 16 }, { h: 'Estado', w: 12 }, MONEY] },
+  ], `tarjeta_${from}_a_${to}.xlsx`)
+}
+
+function save(sheets, name) {
   const blob = new Blob(workbook(sheets), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
-  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `mis-finanzas_${from}_a_${to}.xlsx` })
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name })
   document.body.append(a)
   a.click()
   a.remove()
