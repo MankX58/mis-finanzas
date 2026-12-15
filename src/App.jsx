@@ -207,14 +207,15 @@ export default function App({ user, initial, onChange, onSignOut }) {
     setTx(p => p.map(t => (t.id === item.id ? { ...t, settled: on || undefined, settledOn: on ? today() : undefined } : t)))
     say(on ? `${item.who} te pagó ${fmt(item.amount)} · volvió a tu saldo` : `Otra vez pendiente: ${item.who} te debe ${fmt(item.amount)}`)
   }
-  const settleAllOwed = key => {
+  // `src` ('tx' | 'card') salda solo esa parte; sin él, todo lo que te debe esa persona.
+  const settleAllOwed = (key, src) => {
     const prevTx = tx, prevCard = cardTx
     const due = t => !t.settled && t.who && personKey(t.who) === key
-    const back = tx.filter(due).reduce((a, t) => a + t.amount, 0)
-    setTx(p => p.map(t => (due(t) ? { ...t, settled: true, settledOn: today() } : t)))
-    setCardTx(p => p.map(t => (due(t) ? { ...t, settled: true } : t)))
+    const back = src === 'card' ? 0 : tx.filter(due).reduce((a, t) => a + t.amount, 0)
+    if (src !== 'card') setTx(p => p.map(t => (due(t) ? { ...t, settled: true, settledOn: today() } : t)))
+    if (src !== 'tx') setCardTx(p => p.map(t => (due(t) ? { ...t, settled: true } : t)))
     const name = people.find(p => p.key === key)?.name
-    say(back ? `${name} te pagó todo · +${fmt(back)} a tu saldo` : `${name} te pagó todo`, () => { setTx(prevTx); setCardTx(prevCard) })
+    say(back ? `${name} te pagó · +${fmt(back)} a tu saldo` : src ? `${name} te pagó lo de la tarjeta` : `${name} te pagó todo`, () => { setTx(prevTx); setCardTx(prevCard) })
   }
   const editOwed = item => (item.src === 'card' ? setCardTxSheet({ id: item.id }) : setTxSheet({ id: item.id }))
 
@@ -315,6 +316,7 @@ export default function App({ user, initial, onChange, onSignOut }) {
           goTo={goTo} onSetupCard={() => setCardSheet(true)} onEdit={id => setTxSheet({ id })} onDelete={deleteTx} onAdd={() => setTxSheet({ id: null })} />}
         {tab === 'movimientos' && <Movimientos tx={tx} transfers={transfers} cardTx={cardTx} accounts={accounts} balances={balances} cats={cats} getCat={getCat} filters={filters} setFilters={setFilters}
           onEditTransfer={id => setTxSheet({ transferId: id })} onNewAccount={() => setAccSheet({ account: null })}
+          people={people} card={card} onSettleAllOwed={settleAllOwed} onEditOwed={editOwed}
           onEdit={id => setTxSheet({ id })} onDelete={deleteTx} onSettle={toggleOwed} onAdd={() => setTxSheet({ id: null })} />}
         {tab === 'tarjeta' && <Tarjeta tx={tx} onEditPayment={id => setTxSheet({ id })} card={card} cardTx={cardTx} cardPaid={cardPaid} owedArchived={owedArchived} onArchiveCut={archiveCut} onAutoArchived={autoArchived} getCat={getCat}
           onSetup={() => setCardSheet(true)} onAdd={() => setCardTxSheet({ id: null })} onEdit={id => setCardTxSheet({ id })} onDelete={deleteCardTx}

@@ -1,14 +1,43 @@
-import { startTransition, useEffect, useMemo, useRef, useState } from 'react'
+import { startTransition, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Search, ReceiptText, X, Wallet, SlidersHorizontal, ArrowDownRight, ArrowUpRight, Download } from 'lucide-react'
 import MonthHead, { MonthSwitch } from '../components/MonthHead'
 import TxRow, { TransferRow } from '../components/TxRow'
-import { Empty, Seg, Sheet } from '../components/ui'
+import OwedPanel from '../components/Owed'
+import { Empty, Seg, Sheet, Tabs } from '../components/ui'
 import { ExportSheet } from '../components/Sheets'
-import { CARD_CAT, fmt, fmtSigned, dayLabel, monthTitle, thisMonth } from '../finance'
+import { CARD_CAT, fmt, fmtSigned, dayLabel, monthTitle, thisMonth, owedBy } from '../finance'
 
 const PAGE = 40, ANIM = 12
 
-export default function Movimientos({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, cats, getCat, filters, setFilters, onEdit, onEditTransfer, onDelete, onSettle, onAdd }) {
+/** Dos pestañas: la lista de siempre y quién te debe por gastos que pagaste tú. Sin gastos por otros, solo la lista. */
+export default function Movimientos({ people = [], card, onSettleAllOwed, onEditOwed, ...props }) {
+  const [tab, setTab] = useState('lista')
+  const shown = useDeferredValue(tab)                  // la píldora se mueve ya; la vista nueva se dibuja en pedacitos
+  const [owedView, setOwedView] = useState('tx')       // aquí siempre se entra por los gastos normales
+  const loans = useMemo(() => owedBy(people, 'tx'), [people])
+  const owing = loans.filter(p => p.pending > 0).length
+  return (
+    <div className="view">
+      <MonthHead title="Movimientos" sub="Todo lo que entra y sale, día por día." />
+      {loans.length > 0 && (
+        <div className="rise">
+          <Tabs label="Secciones de movimientos" value={tab} onChange={setTab} options={[
+            { value: 'lista', label: 'Todos' },
+            { value: 'deben', label: 'Te deben', badge: owing > 0 ? <span className="badge ext-badge" aria-label={`${owing} persona${owing !== 1 ? 's' : ''}`}>{owing}</span> : null },
+          ]} />
+        </div>
+      )}
+      {shown === 'deben' && loans.length > 0 ? (
+        <div role="tabpanel" aria-label="Te deben">
+          <OwedPanel people={people} view={owedView} onView={setOwedView} limit={Infinity} card={card} accounts={props.accounts} getCat={props.getCat}
+            onToggle={props.onSettle} onSettleAll={onSettleAllOwed} onEdit={onEditOwed} />
+        </div>
+      ) : <Lista {...props} />}
+    </div>
+  )
+}
+
+function Lista({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, cats, getCat, filters, setFilters, onEdit, onEditTransfer, onDelete, onSettle, onAdd }) {
   const [sheet, setSheet] = useState(false)
   const [exporting, setExporting] = useState(false)
   const { q, type, cat, month, acc = '' } = filters
@@ -79,9 +108,7 @@ export default function Movimientos({ tx, transfers = [], cardTx = [], accounts 
   const clearAll = () => setFilters({ q: '', type: '', cat: '', month: '', acc: '' })
 
   return (
-    <div className="view">
-      <MonthHead title="Movimientos" sub="Todo lo que entra y sale, día por día." />
-
+    <>
       {hasAcc && (
         <div className="accstrip rise" style={{ '--i': 1 }} role="group" aria-label="Filtrar por cuenta">
           <button className="acccard" aria-pressed={!acc} onClick={() => set({ acc: '' })}>
@@ -180,6 +207,6 @@ export default function Movimientos({ tx, transfers = [], cardTx = [], accounts 
         </div>
       </Sheet>
       <ExportSheet open={exporting} onClose={() => setExporting(false)} tx={tx} transfers={transfers} cardTx={cardTx} accounts={accounts} getCat={getCat} />
-    </div>
+    </>
   )
 }

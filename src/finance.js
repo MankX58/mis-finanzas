@@ -177,6 +177,15 @@ export function peopleSummary(cardTx) {
     .sort((a, b) => b.pending - a.pending || b.settled - a.settled)
 }
 
+/** Lo mismo, contando solo una fuente (`src`: 'tx' = gastos normales, 'card' = tarjeta). Conserva nombre y color de cada persona. */
+export function owedBy(people, src) {
+  return people.map(p => {
+    const items = p.items.filter(t => t.src === src)
+    const sum = on => items.reduce((a, t) => a + (!!t.settled === on ? t.amount : 0), 0)
+    return { ...p, items, count: items.length, pending: sum(false), settled: sum(true) }
+  }).filter(p => p.count).sort((a, b) => b.pending - a.pending || b.settled - a.settled)
+}
+
 /** Compras ajenas agrupadas primero por corte y luego por persona. */
 export function peopleByCycle(cardTx, cutDay) {
   const colors = new Map(peopleSummary(cardTx).map(p => [p.key, p.color]))

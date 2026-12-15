@@ -204,3 +204,19 @@ console.log('check-finance: deudas, metas y exportar ok')
   assert.deepEqual(setCutPayment(paid, cut, 0), base)             // reabrir lo quita
 }
 console.log('check-finance: pago de cortes ok')
+
+// ─── «Te deben»: gastos y tarjeta por separado suman el total de cada persona
+{
+  const { owedBy } = await import('../src/finance.js')
+  const all = peopleSummary([
+    { id: '1', src: 'card', who: 'Ana', amount: 70, date: '2026-11-05' },
+    { id: '2', src: 'tx', who: 'ana', amount: 30, date: '2026-11-06' },
+    { id: '3', src: 'tx', who: 'Ana', amount: 5, date: '2026-11-07', settled: true },
+    { id: '4', src: 'tx', who: 'Luis', amount: 40, date: '2026-11-08' },
+  ])
+  const t = owedBy(all, 'tx'), k = owedBy(all, 'card')
+  assert.deepEqual(t.map(p => [p.name, p.pending, p.settled]), [['Luis', 40, 0], ['Ana', 30, 5]])
+  assert.deepEqual(k.map(p => [p.name, p.pending]), [['Ana', 70]])   // Luis no debe nada en la tarjeta: no sale
+  for (const p of all) assert.equal(p.pending, [...t, ...k].filter(x => x.key === p.key).reduce((a, x) => a + x.pending, 0))
+}
+console.log('check-finance: te deben por separado ok')

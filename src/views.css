@@ -464,6 +464,15 @@ button.accrow:hover{border-color:var(--line-2)}
 /* «Te deben» con más de 4 personas: las demás entran escalonadas al tocar «Ver todo» */
 .person-more{animation:rise .4s var(--ease) both;animation-delay:calc(var(--i,0) * 40ms)}
 
+/* «Te deben»: gastos, tarjeta o total; en el total, cada parte bajo su título */
+.owed-views{margin-bottom:10px}
+.person-top.has-also{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;row-gap:2px}   /* lo que debe por el otro lado va en su renglón, a todo el ancho */
+.has-also>:is(.avatar,.chev){grid-row:1/3}
+.has-also>.chev{grid-column:4}
+.person-also{grid-column:2/4;grid-row:2;font-size:.82rem;color:var(--text-2)}
+.owed-src{display:flex;justify-content:space-between;gap:12px;padding:14px 0 8px;font-size:.86rem;font-weight:600;color:var(--text-2)}
+.owed-src .num{color:var(--ext)}
+
 /* ─── Metas: ahorros y deudas propias ─── */
 .metas-grid{display:grid;gap:16px;align-items:start}
 @media (min-width:900px){.metas-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}}

@@ -24,6 +24,12 @@ export default function Resumen({ tx, accounts = [], balances = {}, getCat, mont
   const setMode = m => { setModeState(m); sv('mf_resumen_mode', m) }
   const [chart, setChartState] = useState(() => ld('mf_resumen_chart', 'ritmo'))
   const setChart = c => { setChartState(c); sv('mf_resumen_chart', c) }
+  // «Te deben»: lo que elegiste la última vez; si no, los gastos normales (o la tarjeta, si solo por ahí te deben)
+  const [owedView, setOwedView] = useState(() => {
+    const due = src => people.some(p => p.items.some(t => t.src === src && !t.settled))
+    return ld('mf_owed_view', !due('tx') && due('card') ? 'card' : 'tx')
+  })
+  const pickOwedView = v => { setOwedView(v); sv('mf_owed_view', v) }
   const isGlobal = mode === 'global'
   // En PC el resumen va al lado de otra columna: el desglose se muestra siempre (plegado dejaba un hueco). En el celular, plegado.
   const [wide, setWide] = useState(() => matchMedia('(min-width:900px)').matches)
@@ -260,7 +266,7 @@ export default function Resumen({ tx, accounts = [], balances = {}, getCat, mont
             </button>
           )}
 
-          <OwedPanel people={people} card={card} accounts={accounts} getCat={getCat} onToggle={onToggleOwed} onSettleAll={onSettleAllOwed} onEdit={onEditOwed} style={{ '--i': 3 }} />
+          <OwedPanel people={people} view={owedView} onView={pickOwedView} card={card} accounts={accounts} getCat={getCat} onToggle={onToggleOwed} onSettleAll={onSettleAllOwed} onEdit={onEditOwed} style={{ '--i': 3 }} />
 
           {accounts.length > 0 && (
             <section className="panel rise" style={{ '--i': 3 }} aria-labelledby="where-h">
