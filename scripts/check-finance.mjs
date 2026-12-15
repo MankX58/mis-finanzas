@@ -188,3 +188,19 @@ console.log('check-finance: me deben ok')
   assert.deepEqual(goalPlan({ id: 'g2', name: 'Colchón', saved: 50, date: '2026-12-01' }), { left: null, done: false, perMonth: null, expected: null, late: false })
 }
 console.log('check-finance: deudas, metas y exportar ok')
+
+// ─── pagar un corte anota el gasto: baja el saldo lo mismo que baja la deuda, y no se duplica
+{
+  const { monthTotals, setCutPayment } = await import('../src/finance.js')
+  const card = { cutDay: 15, payDay: 30 }, cut = '2026-11-15'
+  const buys = [{ id: '1', amount: 100, date: '2026-11-05' }, { id: '2', amount: 40, date: '2026-11-06', who: 'Ana' }]
+  const base = [{ id: 'i', type: 'income', amount: 1000, date: '2026-11-01' }]
+  const own = cardOverview(card, buys, {}, '2026-11-20').cycles[cut].own
+  const paid = setCutPayment(base, cut, own)
+  assert.deepEqual([own, paid.length, paid[1].amount, paid[1].cut], [100, 2, 100, cut])   // lo de Ana no entra
+  const net = (tx, p) => monthTotals(tx, '').bal - cardOverview(card, buys, p, '2026-11-20').debt
+  assert.equal(net(base, {}), net(paid, { [cut]: true }))
+  assert.equal(setCutPayment(paid, cut, own).length, 2)           // marcarlo otra vez no lo duplica
+  assert.deepEqual(setCutPayment(paid, cut, 0), base)             // reabrir lo quita
+}
+console.log('check-finance: pago de cortes ok')

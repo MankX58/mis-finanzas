@@ -4,7 +4,7 @@ import MonthHead, { MonthSwitch } from '../components/MonthHead'
 import TxRow, { TransferRow } from '../components/TxRow'
 import { Empty, Seg, Sheet } from '../components/ui'
 import { ExportSheet } from '../components/Sheets'
-import { fmt, fmtSigned, dayLabel, monthTitle, thisMonth } from '../finance'
+import { CARD_CAT, fmt, fmtSigned, dayLabel, monthTitle, thisMonth } from '../finance'
 
 const PAGE = 40, ANIM = 12
 
@@ -13,7 +13,7 @@ export default function Movimientos({ tx, transfers = [], cardTx = [], accounts 
   const [exporting, setExporting] = useState(false)
   const { q, type, cat, month, acc = '' } = filters
   const set = patch => setFilters(f => ({ ...f, ...patch }))
-  const options = type ? cats[type] || [] : [...(cats.income || []), ...(cats.expense || [])]
+  const options = [...(type ? cats[type] || [] : [...(cats.income || []), ...(cats.expense || [])]), ...(type !== 'income' && tx.some(t => t.category === CARD_CAT.id) ? [CARD_CAT] : [])]
   const hasAcc = accounts.length > 0
   const accOf = id => accounts.find(a => a.id === id)
   // acc: '' = todas · 'none' = sin cuenta · <id>

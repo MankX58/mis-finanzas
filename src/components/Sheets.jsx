@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { CircleAlert, Trash2, Users, ArrowRight, ArrowDownRight, ArrowUpRight, ArrowLeftRight, CalendarDays, Download, Minus, Pencil, Plus } from 'lucide-react'
 import { Sheet, MoneyInput, Seg } from './ui'
-import { SWATCHES, CARD_COLORS, ACCOUNT_COLORS, fmt, today, addDays, cycleOf, payDateOf, dayShort, relDays, diffDays, personKey, debtStatus, goalPlan, thisMonth, shiftMonth } from '../finance'
+import { CARD_CAT, SWATCHES, CARD_COLORS, ACCOUNT_COLORS, fmt, today, addDays, cycleOf, payDateOf, dayShort, relDays, diffDays, personKey, debtStatus, goalPlan, thisMonth, shiftMonth } from '../finance'
 
 const Err = ({ children }) => children ? <p className="err" role="alert"><CircleAlert size={15} />{children}</p> : null
 
@@ -32,7 +32,7 @@ function AccountPicker({ accounts, value, onChange, label }) {
 
 // La última cuenta usada se propone en el siguiente movimiento (casi siempre se repite).
 const LAST_ACCOUNT = 'mf_last_account'
-const lastAccount = accounts => {
+export const lastAccount = accounts => {
   try { const v = localStorage.getItem(LAST_ACCOUNT); if (accounts.some(a => a.id === v)) return v } catch { /* sin storage */ }
   return accounts[0]?.id || ''
 }
@@ -152,7 +152,7 @@ function TxForm({ tx, transfer, cats, accounts, people, onClose, onSave, onDelet
         </>
       ) : (
         <>
-          {!isDebt && <div className="field"><span className="lbl">{type === 'income' ? '¿De dónde vino?' : '¿En qué se fue?'}</span><CatPicker options={cats[type] || []} value={cat} onChange={setCat} /></div>}
+          {!isDebt && <div className="field"><span className="lbl">{type === 'income' ? '¿De dónde vino?' : '¿En qué se fue?'}</span><CatPicker options={type === 'expense' && tx?.cut ? [CARD_CAT, ...(cats.expense || [])] : cats[type] || []} value={cat} onChange={setCat} /></div>}
           {hasAcc && <div className="field"><span className="lbl">{type === 'income' ? '¿A qué cuenta entra?' : '¿De qué cuenta sale?'}</span>
             <AccountPicker label="Cuenta" accounts={accounts} value={account} onChange={setAccount} /></div>}
         </>

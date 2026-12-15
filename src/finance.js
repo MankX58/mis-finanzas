@@ -213,6 +213,14 @@ export function cardOverview(card, cardTx, paid, t = today()) {
   return { cycles, curCut, debt, due, open, daysToCut: diffDays(t, curCut), usedTotal: list.reduce((a, c) => a + c.own + c.ext, 0) }
 }
 
+// Categoría fija del gasto que se anota solo al marcar un corte como pagado (el movimiento lleva `cut` = ese corte).
+export const CARD_CAT = { id: 'tarjeta', name: 'Pago de tarjeta', color: '#e8b04b' }
+/** Cambia el gasto de un corte por el que se pasa (o lo quita, si el monto es 0): nunca hay dos del mismo corte. */
+export function setCutPayment(tx, cut, amount, rest = {}) {
+  const others = tx.filter(t => t.cut !== cut)
+  return amount > 0 ? [...others, { id: Date.now().toString(), type: 'expense', amount, category: CARD_CAT.id, note: `Tarjeta · corte del ${dayShort(cut)}`, date: today(), ...rest, cut }] : others
+}
+
 // ─── CUENTAS (efectivo, bancos…) ─────────────────────────────────────────────
 // Opcionales: sin cuentas, todo funciona como siempre. Un movimiento puede llevar `account`;
 // las transferencias mueven dinero entre cuentas sin contar como ingreso ni gasto.

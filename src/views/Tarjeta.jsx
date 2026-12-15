@@ -26,7 +26,7 @@ const OWED = {
 }
 const names = list => list.length <= 2 ? list.join(' y ') : `${list.slice(0, 2).join(', ')} y ${list.length - 2} más`
 
-export default function Tarjeta({ card, cardTx, cardPaid, owedArchived = {}, onArchiveCut, onAutoArchived, getCat, onSetup, onAdd, onEdit, onDelete, onToggleSettled, onSettlePerson, onTogglePaid }) {
+export default function Tarjeta({ tx = [], onEditPayment, card, cardTx, cardPaid, owedArchived = {}, onArchiveCut, onAutoArchived, getCat, onSetup, onAdd, onEdit, onDelete, onToggleSettled, onSettlePerson, onTogglePaid }) {
   const [sel, setSel] = useState(null)
   const [view, setView] = useState('compras')      // compras | deben | graficas
   const [filter, setFilter] = useState('all')       // all | own | ext | <personKey>
@@ -79,6 +79,7 @@ export default function Tarjeta({ card, cardTx, cardPaid, owedArchived = {}, onA
   const start = cycleStart(cut, card.cutDay)
   const pay = payDateOf(cut, card.payDay)
   const paid = !!cardPaid[cut]
+  const payment = paid && tx.find(t => t.cut === cut)   // el gasto que se anotó al pagar este corte
   const status = cycleStatus(cut, pay, paid)
   const earliest = Object.keys(co.cycles).sort()[0] || co.curCut
   const latest = Object.keys(co.cycles).sort().pop() || co.curCut
@@ -145,6 +146,11 @@ export default function Tarjeta({ card, cardTx, cardPaid, owedArchived = {}, onA
               {paid ? <><Unlock aria-hidden="true" />Reabrir ciclo</> : <><Lock aria-hidden="true" />Ya pagué este ciclo</>}
             </button>
           ) : null}
+          {payment && (
+            <button className="btn btn-ghost" style={{ width: '100%' }} onClick={() => onEditPayment(payment.id)}>
+              <Pencil aria-hidden="true" />Anoté que pagaste {fmt(payment.amount)} · Cambiar
+            </button>
+          )}
 
           <details className="disclose">
             <summary>Ver detalle del ciclo<ChevronDown aria-hidden="true" /></summary>

@@ -2,14 +2,14 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { Undo2 } from 'lucide-react'
 import Nav, { TABS } from './components/Nav'
 import { Brand, Avatar } from './components/ui'
-import { TxSheet, BudgetSheet, CatSheet, CardSetupSheet, CardTxSheet, AccountSheet, GoalSheet, DebtSheet } from './components/Sheets'
+import { TxSheet, BudgetSheet, CatSheet, CardSetupSheet, CardTxSheet, AccountSheet, GoalSheet, DebtSheet, lastAccount } from './components/Sheets'
 import Resumen from './views/Resumen'
 import Movimientos from './views/Movimientos'
 import Tarjeta from './views/Tarjeta'
 import Presupuesto from './views/Presupuesto'
 import Ajustes from './views/Ajustes'
 import Metas from './views/Metas'
-import { thisMonth, monthTotals, peopleSummary, personKey, setPersonCycleSettled, accountBalances, cardOverview, dayShort, fmt, today, debtStatus, ld, sv } from './finance'
+import { thisMonth, monthTotals, peopleSummary, personKey, setPersonCycleSettled, accountBalances, cardOverview, setCutPayment, CARD_CAT, dayShort, fmt, today, debtStatus, ld, sv } from './finance'
 
 const NO_FILTERS = { q: '', type: '', cat: '', month: '', acc: '' }
 // Abonos a deudas y plata de préstamos: movimientos con `debt` y esta categoría fija (no es de las tuyas).
@@ -66,7 +66,7 @@ export default function App({ user, initial, onChange, onSignOut }) {
   }, [tx, budgets, cats, card, cardTx, cardPaid, owedArchived, accounts, transfers, debts, goals]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { window.scrollTo({ top: 0 }) }, [tab])
 
-  const getCat = useCallback((type, id) => cats[type]?.find(c => c.id === id) || (id === 'deuda' && DEBT_CAT[type]) || { id, name: 'Sin categoría', color: '#8c919b' }, [cats])
+  const getCat = useCallback((type, id) => cats[type]?.find(c => c.id === id) || (id === 'deuda' && DEBT_CAT[type]) || (id === CARD_CAT.id && CARD_CAT) || { id, name: 'Sin categoría', color: '#8c919b' }, [cats])
   // Quién te debe: compras de la tarjeta y gastos normales que pagaste por otra persona (`src` dice de dónde viene).
   const people = useMemo(() => peopleSummary([
     ...cardTx.filter(t => t.who).map(t => ({ ...t, src: 'card' })),
@@ -224,10 +224,15 @@ export default function App({ user, initial, onChange, onSignOut }) {
     say(value ? `Corte del ${dayShort(cut)} archivado` : `Corte del ${dayShort(cut)} a la vista`, () => setOwedArchived(p => ({ ...p, [cut]: prev })))
   }
   const autoArchived = cut => say(`Ya te pagaron todo el corte del ${dayShort(cut)}: lo archivé`, () => setOwedArchived(p => ({ ...p, [cut]: false })))
+  // Pagar un corte anota solo el gasto por lo tuyo (editable como cualquier movimiento); reabrirlo lo quita.
   const togglePaid = cut => {
     const wasPaid = !!cardPaid[cut]
+    const prev = tx.filter(t => t.cut === cut)
+    const own = wasPaid ? 0 : cardOverview(card, cardTx, cardPaid).cycles[cut]?.own || 0
     setCardPaid(p => ({ ...p, [cut]: !wasPaid }))
-    say(wasPaid ? 'Ciclo reabierto' : 'Ciclo marcado como pagado', () => setCardPaid(p => ({ ...p, [cut]: wasPaid })))
+    setTx(p => setCutPayment(p, cut, own, { account: lastAccount(accounts) || undefined }))
+    say(wasPaid ? (prev.length ? 'Ciclo reabierto · quité el gasto del pago' : 'Ciclo reabierto') : own ? `Ciclo pagado · anoté un gasto de ${fmt(own)}` : 'Ciclo marcado como pagado',
+      () => { setCardPaid(p => ({ ...p, [cut]: wasPaid })); setTx(p => [...p.filter(t => t.cut !== cut), ...prev]) })
   }
 
   // ─── deudas propias ──────────────────────────────────────────────────────────
@@ -311,7 +316,7 @@ export default function App({ user, initial, onChange, onSignOut }) {
         {tab === 'movimientos' && <Movimientos tx={tx} transfers={transfers} cardTx={cardTx} accounts={accounts} balances={balances} cats={cats} getCat={getCat} filters={filters} setFilters={setFilters}
           onEditTransfer={id => setTxSheet({ transferId: id })} onNewAccount={() => setAccSheet({ account: null })}
           onEdit={id => setTxSheet({ id })} onDelete={deleteTx} onSettle={toggleOwed} onAdd={() => setTxSheet({ id: null })} />}
-        {tab === 'tarjeta' && <Tarjeta card={card} cardTx={cardTx} cardPaid={cardPaid} owedArchived={owedArchived} onArchiveCut={archiveCut} onAutoArchived={autoArchived} getCat={getCat}
+        {tab === 'tarjeta' && <Tarjeta tx={tx} onEditPayment={id => setTxSheet({ id })} card={card} cardTx={cardTx} cardPaid={cardPaid} owedArchived={owedArchived} onArchiveCut={archiveCut} onAutoArchived={autoArchived} getCat={getCat}
           onSetup={() => setCardSheet(true)} onAdd={() => setCardTxSheet({ id: null })} onEdit={id => setCardTxSheet({ id })} onDelete={deleteCardTx}
           onToggleSettled={toggleSettled} onSettlePerson={settlePerson} onTogglePaid={togglePaid} />}
         {tab === 'presupuesto' && <Presupuesto tx={tx} budgets={budgets} getCat={getCat} month={month} setMonth={setMonth}
