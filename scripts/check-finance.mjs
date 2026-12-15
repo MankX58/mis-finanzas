@@ -220,3 +220,23 @@ console.log('check-finance: pago de cortes ok')
   for (const p of all) assert.equal(p.pending, [...t, ...k].filter(x => x.key === p.key).reduce((a, x) => a + x.pending, 0))
 }
 console.log('check-finance: te deben por separado ok')
+
+// ─── gráficas de la tarjeta: ritmo del corte y día promedio (solo lo tuyo)
+{
+  const { cyclePace, cardWeek } = await import('../src/finance.js')
+  const buys = [
+    { amount: 100, date: '2026-10-16' }, { amount: 50, date: '2026-10-20' },      // corte 15 nov: días 1 y 5
+    { amount: 30, date: '2026-11-16' }, { amount: 60, date: '2026-11-18' }, { amount: 999, date: '2026-11-18', who: 'Ana' },   // corte 15 dic
+  ]
+  const cy = groupCycles(buys, 15)
+  let p = cyclePace(cy, '2026-12-15', 15, '2026-11-18')
+  assert.deepEqual([p.cur, p.days, p.prev.length, p.mine, p.theirs, p.proj], [[30, 30, 90], 30, 30, 90, 100, 900])   // 90 en 3 de 30 días
+  p = cyclePace(cy, '2026-11-15', 15, '2026-11-18')                // ya cerró: completo y sin proyección
+  assert.deepEqual([p.cur.length, p.mine, p.proj], [31, 150, null])
+  assert.equal(cyclePace(cy, '2027-01-15', 15, '2026-11-18').cur.length, 0)   // aún no empieza
+  // 20 oct es martes, 16 oct viernes, 16 nov lunes y 18 nov miércoles
+  const w = cardWeek(buys, 15, '2026-11-18')
+  assert.deepEqual(w.map(v => Math.round(v)), [6, 10, 12, 0, 20, 0, 0])       // 5 de cada día; lo de Ana no entra
+  assert.deepEqual(cardWeek([], 15), [0, 0, 0, 0, 0, 0, 0])
+}
+console.log('check-finance: gráficas de la tarjeta ok')

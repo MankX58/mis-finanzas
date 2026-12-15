@@ -222,6 +222,32 @@ export function cardOverview(card, cardTx, paid, t = today()) {
   return { cycles, curCut, debt, due, open, daysToCut: diffDays(t, curCut), usedTotal: list.reduce((a, c) => a + c.own + c.ext, 0) }
 }
 
+/** Ritmo de un corte: lo tuyo acumulado día a día contra el corte anterior, con proyección si sigue abierto (desde el 3.er día). */
+export function cyclePace(cycles, cut, cutDay, t = today()) {
+  const daily = k => {
+    const from = cycleStart(k, cutDay), out = Array(diffDays(from, k) + 1).fill(0)
+    for (const x of cycles[k]?.items || []) if (!x.who) out[diffDays(from, x.date)] += x.amount
+    return cumulative(out)
+  }
+  const all = daily(cut), days = all.length, prev = daily(shiftCycle(cut, -1, cutDay)).slice(0, days)
+  const upto = Math.min(Math.max(diffDays(cycleStart(cut, cutDay), t) + 1, 0), days)
+  const cur = all.slice(0, upto), mine = cur[upto - 1] ?? 0
+  return { cur, prev, days, mine, closed: t > cut, theirs: prev[Math.min(upto, prev.length) - 1] ?? 0, proj: upto >= 3 && t < cut && mine > 0 ? Math.round((mine / upto) * days) : null }
+}
+
+/** Lo tuyo con la tarjeta en un día promedio, de lunes a domingo, en los últimos 6 cortes (o desde tu primera compra). */
+export function cardWeek(cardTx, cutDay, t = today()) {
+  const own = cardTx.filter(x => !x.who && x.date <= t)
+  const sum = Array(7).fill(0), cnt = Array(7).fill(0)
+  if (!own.length) return sum
+  const dow = iso => (dateOf(iso).getDay() + 6) % 7
+  const first = own.reduce((a, x) => (x.date < a ? x.date : a), t), six = cycleStart(shiftCycle(cycleOf(t, cutDay), -5, cutDay), cutDay)
+  const from = first > six ? first : six
+  for (let d = from; d <= t; d = addDays(d, 1)) cnt[dow(d)]++
+  for (const x of own) if (x.date >= from) sum[dow(x.date)] += x.amount
+  return sum.map((v, i) => (cnt[i] ? v / cnt[i] : 0))
+}
+
 // Categoría fija del gasto que se anota solo al marcar un corte como pagado (el movimiento lleva `cut` = ese corte).
 export const CARD_CAT = { id: 'tarjeta', name: 'Pago de tarjeta', color: '#e8b04b' }
 /** Cambia el gasto de un corte por el que se pasa (o lo quita, si el monto es 0): nunca hay dos del mismo corte. */

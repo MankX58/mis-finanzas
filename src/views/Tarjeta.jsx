@@ -1,13 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Archive, ArchiveRestore, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, CreditCard, HandCoins, Pencil, Plus, SlidersHorizontal, Trash2, User, Users, Lock, Unlock, ShoppingBag, X } from 'lucide-react'
 import CreditCardFace from '../components/CreditCardFace'
 import { Empty, Money, Seg, Sheet, Tabs } from '../components/ui'
-import { ChartPanel, Legend } from '../components/charts/kit'
-import Columns from '../components/charts/Columns'
-import CycleStrip from '../components/charts/CycleStrip'
+import CardCharts from '../components/CardCharts'
 import {
   fmt, hexAlpha, cardOverview, cycleStart, payDateOf, shiftCycle, cycleStatus, peopleByCycle, peopleSummary, personKey, owedState,
-  dayShort, relDays, diffDays, today, monthShort, dayLabel, ld, sv,
+  dayShort, relDays, diffDays, today, dayLabel, ld, sv,
 } from '../finance'
 
 const STATUS = {
@@ -29,6 +27,7 @@ const names = list => list.length <= 2 ? list.join(' y ') : `${list.slice(0, 2).
 export default function Tarjeta({ tx = [], onEditPayment, card, cardTx, cardPaid, owedArchived = {}, onArchiveCut, onAutoArchived, getCat, onSetup, onAdd, onEdit, onDelete, onToggleSettled, onSettlePerson, onTogglePaid }) {
   const [sel, setSel] = useState(null)
   const [view, setView] = useState('compras')      // compras | deben | graficas
+  const shownView = useDeferredValue(view)           // la píldora se mueve ya; la pestaña se dibuja en pedacitos
   const [filter, setFilter] = useState('all')       // all | own | ext | <personKey>
   const [catF, setCatF] = useState('')              // '' = todas las categorías
   const [openP, setOpenP] = useState(null)
@@ -85,14 +84,6 @@ export default function Tarjeta({ tx = [], onEditPayment, card, cardTx, cardPaid
   const latest = Object.keys(co.cycles).sort().pop() || co.curCut
   const lastCut = latest > co.curCut ? latest : co.curCut
 
-  const byDay = {}
-  for (const t of cyc.items) { const d = (byDay[t.date] ||= { own: 0, ext: 0 }); d[t.who ? 'ext' : 'own'] += t.amount }
-
-  const history = Array.from({ length: 6 }, (_, i) => shiftCycle(co.curCut, i - 5, card.cutDay)).map(k => {
-    const c = co.cycles[k]
-    return { key: k, label: monthShort(k.slice(0, 7)), values: [c?.own || 0, c?.ext || 0], pay: payDateOf(k, card.payDay) }
-  })
-
   const list = cyc.items
     .filter(t => filter === 'all' || (filter === 'own' ? !t.who : filter === 'ext' ? !!t.who : personKey(t.who) === filter))
     .filter(t => !catF || t.category === catF)
@@ -105,10 +96,10 @@ export default function Tarjeta({ tx = [], onEditPayment, card, cardTx, cardPaid
   const lastOwed = shown.find(c => c.state !== 'late') || shown[0]
   const isOpen = c => toggled[c.cut] ?? (prefs.open === 'all' || (prefs.open === 'last' && c === lastOwed))
 
-  const viewCyclePurchases = key => {
+  const viewCyclePurchases = (key, who = 'all', cat = '') => {
     setSel(key)
-    setFilter('all')
-    setCatF('')
+    setFilter(who)
+    setCatF(cat)
     setView('compras')
     const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     tabsRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
@@ -188,7 +179,7 @@ export default function Tarjeta({ tx = [], onEditPayment, card, cardTx, cardPaid
         ]} />
       </div>
 
-      {view === 'compras' && (
+      {shownView === 'compras' && (
         <section className="panel" role="tabpanel" aria-label="Compras del ciclo">
           <div className="panel-h">
             <h3>Compras del {dayShort(start)} al {dayShort(cut)}</h3>
@@ -245,7 +236,7 @@ export default function Tarjeta({ tx = [], onEditPayment, card, cardTx, cardPaid
         </section>
       )}
 
-      {view === 'deben' && (
+      {shownView === 'deben' && (
         <section className="panel" role="tabpanel" aria-label="Lo que te deben">
           <div className="panel-h">
             <h3>Lo que te deben</h3><span className="spacer" />{owedTotal > 0 && <b style={{ color: 'var(--ext)' }}><Money value={owedTotal} /></b>}
@@ -360,20 +351,9 @@ export default function Tarjeta({ tx = [], onEditPayment, card, cardTx, cardPaid
         </section>
       )}
 
-      {view === 'graficas' && (
-        <div className="grid g2" role="tabpanel" aria-label="Gráficas de la tarjeta">
-          <ChartPanel title="Pulso del ciclo" sub="Gasto por día hasta tu fecha de pago"
-            table={{ head: ['Día', 'Tuyo', 'Ajeno'], rows: Object.keys(byDay).sort().map(d => [dayShort(d), fmt(byDay[d].own), fmt(byDay[d].ext)]) }}>
-            <CycleStrip start={start} cut={cut} pay={pay} byDay={byDay} />
-            <Legend items={[{ label: 'Tuyo', color: 'var(--own)' }, { label: 'De otros', color: 'var(--ext)' }]} />
-          </ChartPanel>
-          <ChartPanel title="Ciclo a ciclo" sub="Cada columna es un ciclo · toca una para abrirlo"
-            table={{ head: ['Ciclo (corte)', 'Tuyo', 'Ajeno', 'Pago'], rows: history.map(h => [dayShort(h.key), fmt(h.values[0]), fmt(h.values[1]), dayShort(h.pay)]) }}>
-            <Columns data={history} series={[{ name: 'Tuyo', color: 'var(--own)' }, { name: 'De otros', color: 'var(--ext)' }]} mode="stack" selected={cut} onPick={setSel}
-              title={d => `Ciclo del ${dayShort(d.key)}`} />
-            <Legend items={[{ label: 'Tuyo', color: 'var(--own)' }, { label: 'De otros', color: 'var(--ext)' }]} />
-          </ChartPanel>
-        </div>
+      {shownView === 'graficas' && (
+        <CardCharts card={card} cardTx={cardTx} co={co} cut={cut} onPickCut={setSel} getCat={getCat}
+          onFilter={(who, cat) => viewCyclePurchases(cut, who, cat)} />
       )}
     </div>
   )

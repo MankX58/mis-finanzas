@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { ArrowDownRight, ArrowUpRight, ChevronRight, LogOut, Plus, Tags, Wallet } from 'lucide-react'
 import MonthHead from '../components/MonthHead'
 import { Avatar, Empty, Seg, Tabs } from '../components/ui'
-import { fmt, fmtSigned, thisMonth, ld, sv } from '../finance'
+import { fmt, fmtSigned, monthName, thisMonth, ld, sv } from '../finance'
 import OtherApps from '../components/OtherApps'
 
 export default function Ajustes({ user, onSignOut, cats, tx, accounts = [], balances = {}, onNewAccount, onEditAccount, onNew, onEdit }) {
@@ -95,26 +95,29 @@ export default function Ajustes({ user, onSignOut, cats, tx, accounts = [], bala
               <div className="section-h">
                 <Seg label="Tipo de categoría" value={type} onChange={setType} options={[{ value: 'expense', label: 'De gasto', cls: 'exp', Icon: ArrowDownRight }, { value: 'income', label: 'De ingreso', cls: 'inc', Icon: ArrowUpRight }]} />
                 <span className="spacer" />
-                <button className="btn btn-brass btn-sm" onClick={() => onNew(type)}><Plus aria-hidden="true" />Nueva</button>
+                <button className="btn btn-brass btn-sm" onClick={() => onNew(type)} aria-label="Nueva categoría" title="Nueva categoría"><Plus aria-hidden="true" /><span className="hide-m">Nueva</span></button>
               </div>
               {list.length === 0 ? (
                 <div className="panel"><Empty Icon={Tags} title="Sin categorías" action={<button className="btn btn-brass" onClick={() => onNew(type)}>Crear una categoría</button>}>Las categorías te ayudan a saber en qué se va tu plata. Crea la primera.</Empty></div>
               ) : (
+                <>
+                <p className="muted cat-note">{type === 'expense' ? 'Gastado' : 'Recibido'} en {monthName(month)}. Toca una categoría para editarla.</p>
                 <ul className="catgrid">
                   {list.map((c, i) => {
                     const st = stats[type + ':' + c.id] || { n: 0, mes: 0 }
                     return (
                       <li key={c.id} className="rise" style={{ '--i': i * .3 }}>
-                        <button type="button" className="catcard" onClick={() => onEdit(type, c)} aria-label={`${c.name}: ${st.n} movimiento${st.n !== 1 ? 's' : ''}. Editar`}>
+                        <button type="button" className="catcard" onClick={() => onEdit(type, c)} aria-label={`${c.name}: ${st.n} movimiento${st.n !== 1 ? 's' : ''}, ${fmt(st.mes)} este mes. Editar`}>
                           <span className="catcard-dot" style={{ background: c.color }} aria-hidden="true" />
-                          <b>{c.name}</b>
-                          <span className="muted num">{st.n} movimiento{st.n !== 1 ? 's' : ''}{st.mes > 0 ? ` · ${fmt(st.mes)} este mes` : ''}</span>
+                          <span className="catcard-name"><b>{c.name}</b><small>{st.n ? `${st.n} movimiento${st.n !== 1 ? 's' : ''}` : 'Sin movimientos'}</small></span>
+                          <span className={`num catcard-amt ${st.mes > 0 ? '' : 'zero'}`}>{fmt(st.mes)}</span>
                           <ChevronRight className="catcard-chev" aria-hidden="true" />
                         </button>
                       </li>
                     )
                   })}
                 </ul>
+                </>
               )}
             </section>
           )}

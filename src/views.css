@@ -15,6 +15,7 @@
 .colgrp{transition:opacity .25s}
 .colgrp.dim .seg-bar{opacity:.45}
 .dim{opacity:.38;transition:opacity .2s}
+.colgrp.dim{opacity:1}                     /* solo se apagan las barras: el nombre del mes se sigue leyendo */
 .seg-bar{transition:opacity .25s}
 .ln{fill:none;stroke-linecap:round;stroke-linejoin:round}
 .ln.cur{stroke:var(--expense);stroke-width:2.6;stroke-dasharray:1;animation:draw 1.5s var(--ease) both}
@@ -27,6 +28,7 @@
 .flag line{stroke:var(--text-2);stroke-width:1}
 .flag text{fill:var(--text-2);font-size:11px;font-weight:650}
 .flag .pay{stroke:var(--brass);fill:var(--brass)}
+.flag text.pay{stroke:none}
 .today-mark line{stroke:var(--brass);stroke-width:1.5}
 .today-mark path{fill:var(--brass)}
 .today-mark text{fill:var(--brass);font-size:10.5px;font-weight:700}
@@ -127,13 +129,18 @@
 .brow-foot span:last-child{margin-left:auto}
 
 /* ─── CATEGORÍAS ───────────────────────────────────────────────────────────── */
-.catgrid{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
-.catcard{width:100%;min-height:64px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:12px;padding:12px 12px 12px 16px;text-align:left;background:var(--ink-1);border:1px solid var(--line);border-radius:14px;transition:border-color .2s,scale .22s var(--snap)}
+.catgrid{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));gap:10px}
+.cat-note{margin:0 0 12px;font-size:.88rem}
+/* Todas iguales: nombre y movimientos a la izquierda, lo del mes a la derecha, siempre en dos renglones */
+.catcard{width:100%;min-height:68px;display:flex;align-items:center;gap:12px;padding:12px 12px 12px 16px;text-align:left;background:var(--ink-1);border:1px solid var(--line);border-radius:14px;transition:border-color .2s,scale .22s var(--snap)}
 .catcard:hover{border-color:var(--line-2)}
-.catcard-dot{grid-row:span 2;width:12px;height:12px;border-radius:50%}
-.catcard b{font-size:1rem;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.catcard span.muted{font-size:.84rem;grid-column:2}
-.catcard-chev{grid-column:3;grid-row:1/span 2;width:18px;height:18px;color:var(--muted)}
+.catcard-dot{flex:none;width:12px;height:12px;border-radius:50%}
+.catcard-name{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.catcard-name b{font-size:1rem;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.catcard-name small{font-size:.84rem;color:var(--text-2);white-space:nowrap}
+.catcard-amt{flex:none;font-size:.95rem;font-weight:600}
+.catcard-amt.zero{color:var(--muted);font-weight:500}
+.catcard-chev{flex:none;width:18px;height:18px;color:var(--muted)}
 
 /* ─── MOVIMIENTOS ──────────────────────────────────────────────────────────── */
 .toolbar{display:flex;gap:10px;margin-bottom:12px}
