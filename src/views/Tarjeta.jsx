@@ -42,7 +42,8 @@ export default function Tarjeta({ card, cardTx, cardPaid, owedArchived = {}, onA
 
   const co = useMemo(() => card && cardOverview(card, cardTx, cardPaid), [card, cardTx, cardPaid])
   const owedCycles = useMemo(() => card ? peopleByCycle(cardTx, card.cutDay) : [], [card, cardTx])
-  const received = owedCycles.reduce((a, c) => a + c.settled, 0)
+  // Solo cortes activos: al marcar un corte como pagado, lo que te pagaron de él sale del total
+  const received = owedCycles.reduce((a, c) => a + (cardPaid[c.cut] ? 0 : c.settled), 0)
   const owedTotal = owedCycles.reduce((a, c) => a + c.pending, 0)
 
   // Del más reciente al más viejo. Un corte cerrado se archiva solo cuando ya te pagaron todo,
@@ -346,7 +347,7 @@ export default function Tarjeta({ card, cardTx, cardPaid, owedArchived = {}, onA
           {received > 0 && (
             <div className="received-summary">
               <HandCoins aria-hidden="true" />
-              <div><b>Total que te han pagado</b><small className="muted">Suma de las compras de otras personas que marcaste como pagadas. No cambia tus cuentas.</small></div>
+              <div><b>Total que te han pagado</b><small className="muted">Lo que ya te pagaron de los cortes que aún no marcas como pagados. No cambia tus cuentas.</small></div>
               <strong className="num"><Money value={received} /></strong>
             </div>
           )}
