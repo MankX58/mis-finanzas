@@ -1,11 +1,9 @@
 import { createAuthClient } from '@neon/auth'
 import { BetterAuthReactAdapter } from '@neon/auth/react/adapters'
 
-// Se incrusta al compilar: si falta en Vercel, el cliente caería en /api/auth (404).
-if (!import.meta.env.NEON_AUTH_BASE_URL) throw new Error('Falta NEON_AUTH_BASE_URL en el build (configúrala en Vercel y vuelve a desplegar)')
-
-export const authClient = createAuthClient(import.meta.env.NEON_AUTH_BASE_URL, { adapter: BetterAuthReactAdapter() })
-const BASE = import.meta.env.NEON_AUTH_BASE_URL.replace(/\/$/, '')
+// Por nuestro dominio (api/auth.js), no directo a neon.tech: así la cookie de sesión es propia y el navegador no la borra.
+const BASE = `${window.location.origin}/api/auth`
+export const authClient = createAuthClient(BASE, { adapter: BetterAuthReactAdapter() })
 
 /** El servidor ya no reconoce la sesión (revocada, caducada o cerrada en otro sitio). */
 export class Unauthorized extends Error {}
@@ -26,32 +24,38 @@ export async function signOutHard() {
 const isJwt = t => typeof t === 'string' && t.split('.').length === 3
 async function getJwt() {
   const { data } = await authClient.getSession()
-  if (isJwt(data?.session?.token)) return data.session.token
-  // Respaldo: pedir el JWT directo a Neon Auth (cookie de sesión), sin pasar por la caché del SDK.
+  return isJwt(data?.session?.token) ? data.session.token : freshJwt()
+}
+// Directo a Neon Auth (cookie de sesión), sin la caché del SDK. Una falla pasajera (red, servidor ocupado) es un Error
+// cualquiera y se reintenta después; Unauthorized solo si Neon confirma que no hay sesión, porque cierra la app.
+async function freshJwt() {
   const res = await fetch(`${BASE}/token`, { credentials: 'include', cache: 'no-store' })
   const t = res.ok ? (await res.json()).token : null
-  if (!isJwt(t)) throw new Unauthorized('Sin sesión')
-  return t
+  if (isJwt(t)) return t
+  if (res.status === 401) {
+    const s = await fetch(`${BASE}/get-session?disableCookieCache=true`, { credentials: 'include', cache: 'no-store' })
+    if (s.ok && (await s.json()) === null) throw new Unauthorized('Sin sesión')
+  }
+  throw new Error('No se pudo comprobar la sesión')
 }
 
 async function api(method, body) {
-  const jwt = await getJwt()
-  return fetch('/api/state', {
+  const call = jwt => fetch('/api/state', {
     method, body, cache: 'no-store',
     headers: { authorization: `Bearer ${jwt}`, 'content-type': 'application/json' },
   })
+  const res = await call(await getJwt())
+  return res.status === 401 ? call(await freshJwt()) : res // pase vencido (reloj del equipo atrasado): se pide otro y ya
 }
 
 /** null = usuario nuevo (sin fila todavía). Lanza si la red/servidor falla. */
 export async function loadState() {
   const res = await api('GET')
-  if (res.status === 401) throw new Unauthorized('Sesión no válida')
   if (!res.ok) throw new Error('No se pudo cargar')
   return (await res.json()).data
 }
 
 export async function saveState(state) {
   const res = await api('PUT', JSON.stringify(state))
-  if (res.status === 401) throw new Unauthorized('Sesión no válida')
   if (!res.ok) throw new Error('No se pudo guardar')
 }

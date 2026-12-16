@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import SignIn from './SignIn'
-import { Brand } from './components/ui'
+import { WifiOff } from 'lucide-react'
+import { Brand, Empty } from './components/ui'
 import { authClient, loadState, saveState, signOutHard, Unauthorized } from './auth'
 import { DEFAULT_CATS, ld, sv } from './finance'
 
@@ -15,9 +16,22 @@ const appChunk = import('./App')
 const App = lazy(() => appChunk)
 
 export default function Root() {
-  const { data, isPending } = authClient.useSession()
+  const { data, isPending, error, refetch } = authClient.useSession()
   const uid = data?.user?.id
-  if (isPending) return <Splash />
+  // Sin respuesta no es lo mismo que sin sesión: se reintenta en vez de pedir que entre otra vez.
+  const failed = !uid && !!error && error.status !== 401
+  const tries = useRef(0)
+  useEffect(() => {
+    if (!failed || ++tries.current > 3) return
+    const t = setTimeout(refetch, tries.current * 1000)
+    return () => clearTimeout(t)
+  }, [failed, error]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (failed && tries.current >= 3) return (
+    <div className="splash">
+      <Empty Icon={WifiOff} title="No pudimos conectarnos" action={<button className="btn btn-brass" onClick={() => { tries.current = 0; refetch() }}>Reintentar</button>}>No se pudo revisar tu sesión. Mira si tienes internet y vuelve a intentar.</Empty>
+    </div>
+  )
+  if (isPending || failed) return <Splash />
   if (!uid) return <SignIn />
   return <UserApp key={uid} uid={uid} user={data.user} />
 }
@@ -59,13 +73,14 @@ function UserApp({ uid, user }) {
     if (local && pending()) { latest.current = local; push() } // cambios sin sincronizar ganan
     else pull().finally(() => setInitial(i => i || EMPTY))
     const onVis = () => {
-      if (document.visibilityState === 'visible') pull() // también re-verifica la sesión contra el servidor
-      else if (pending()) push()
+      if (pending()) push() // lo que no se pudo guardar antes
+      else if (document.visibilityState === 'visible') pull() // también re-verifica la sesión contra el servidor
     }
     const onShow = e => { if (e.persisted) window.location.reload() } // volver con «atrás» tras cerrar sesión no muestra la app cacheada
     document.addEventListener('visibilitychange', onVis)
     window.addEventListener('pageshow', onShow)
-    return () => { document.removeEventListener('visibilitychange', onVis); window.removeEventListener('pageshow', onShow) }
+    window.addEventListener('online', onVis)
+    return () => { window.removeEventListener('online', onVis); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('pageshow', onShow) }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const onChange = s => {
