@@ -8,6 +8,7 @@ import { DEFAULT_CATS, ld, sv } from './finance'
 // Todo usuario nuevo empieza desde cero.
 const EMPTY = { tx: [], budgets: [], cats: DEFAULT_CATS, card: null, cardTx: [], cardPaid: {}, owedArchived: {}, accounts: [], transfers: [] }
 
+const VERIFIER = 'neon_auth_session_verifier'   // lo pone Neon en la dirección al volver de Google
 const Splash = () => <div className="splash"><Brand size={44} /></div>
 
 // La app va en su propio archivo: la pantalla de entrada no espera a bajarla. Empieza a bajar ya, en paralelo
@@ -19,7 +20,18 @@ export default function Root() {
   const { data, isPending, error, refetch } = authClient.useSession()
   const uid = data?.user?.id
   // Sin respuesta no es lo mismo que sin sesión: se reintenta en vez de pedir que entre otra vez.
-  const failed = !uid && !!error && error.status !== 401
+  // Un 4xx sí es una respuesta: pasa al volver de Google con un código vencido, ya usado o pedido desde otra pestaña.
+  const rejected = !uid && error?.status >= 400 && error.status < 500 && error.status !== 429
+  const failed = !uid && !!error && !rejected
+  const [notice, setNotice] = useState('')
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    if (!rejected || !url.searchParams.has(VERIFIER)) return
+    url.searchParams.delete(VERIFIER) // mientras siga en la dirección, cada consulta de sesión lo repite y falla
+    window.history.replaceState(null, '', url)
+    setNotice('No se completó la entrada. Vuelve a intentarlo.')
+    refetch()
+  }, [rejected]) // eslint-disable-line react-hooks/exhaustive-deps
   const tries = useRef(0)
   useEffect(() => {
     if (!failed || ++tries.current > 3) return
@@ -32,7 +44,7 @@ export default function Root() {
     </div>
   )
   if (isPending || failed) return <Splash />
-  if (!uid) return <SignIn />
+  if (!uid) return <SignIn notice={notice} />
   return <UserApp key={uid} uid={uid} user={data.user} />
 }
 

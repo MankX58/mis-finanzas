@@ -42,14 +42,14 @@ function Receipt({ compact }) {
   )
 }
 
-export default function SignIn() {
+export default function SignIn({ notice = '' }) {
   const [mode, setMode] = useState('in')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [show, setShow] = useState(false)
   const [busy, setBusy] = useState('')
-  const [error, setError] = useState('')
+  const [error, setError] = useState(notice)
 
   const submit = async e => {
     e.preventDefault()
