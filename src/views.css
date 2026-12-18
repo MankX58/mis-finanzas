@@ -508,9 +508,9 @@
 .set-row,.set-profile{width:100%;display:flex;align-items:center;gap:14px;min-height:60px;padding:10px 16px;text-align:left;color:var(--text);text-decoration:none;background:none;border:0;transition:background-color .15s}
 :is(button,a).set-row:hover,.set-profile:hover{background:var(--ink-2)}
 :is(button,a).set-row:active,.set-profile:active{background:var(--ink-3)}
-.set-row[aria-current=page],.set-profile[aria-current=page]{background:var(--ink-2);position:relative}
-/* PC: la fila abierta a la derecha lleva la misma barra dorada que la sección activa del menú, y su flecha se apaga (ya estás ahí) */
-.set-row[aria-current=page]::before,.set-profile[aria-current=page]::before{content:'';position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:var(--brass)}
+/* PC: la fila abierta a la derecha va teñida y con contorno dorado; su flecha se apaga (ya estás ahí) */
+.set-row[aria-current=page],.set-profile[aria-current=page]{background:color-mix(in srgb,var(--brass) 8%,var(--ink-1));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--brass) 45%,transparent)}
+.set-rows .set-row[aria-current=page]{border-radius:15px}
 .set-row[aria-current=page] b,.set-profile[aria-current=page] b{color:var(--brass)}
 .set-row[aria-current=page]>svg:last-child,.set-profile[aria-current=page]>svg:last-child{opacity:.25}
 .set-row[aria-current=page] .set-ico{color:var(--brass)}
