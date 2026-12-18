@@ -597,3 +597,7 @@
 .fmenu .set-row-txt small{font-size:.8rem}
 .fmenu .set-row:focus-visible{outline:2px solid var(--brass);outline-offset:-2px}
 .fmenu:focus,.fmenu:focus-visible{outline:none}   /* el menú no lleva anillo; lo lleva la opción con foco */
+.opt .opt-ico.is-ext{color:var(--ext)}
+/* Compras de la tarjeta: el mismo buscador y filtros, dentro de su panel */
+.buys-tools{margin:4px 0 12px}
+@media (max-width:639px){.buys-tools .fchip:not(:first-child){grid-column:span 3}}

@@ -1,11 +1,12 @@
-import { startTransition, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Search, ReceiptText, Target, Check, ChevronDown, ArrowUpDown, ArrowUpRight, ArrowDownRight, Layers, CalendarDays, CalendarSearch, CalendarArrowDown, CalendarArrowUp, ArrowDownWideNarrow, ArrowUpNarrowWide, X, Wallet, Download } from 'lucide-react'
+import { startTransition, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { Search, ReceiptText, Target, ArrowUpDown, ArrowUpRight, ArrowDownRight, Layers, CalendarDays, CalendarSearch, CalendarArrowDown, CalendarArrowUp, ArrowDownWideNarrow, ArrowUpNarrowWide, X, Wallet, Download } from 'lucide-react'
 import MonthHead, { MonthSwitch } from '../components/MonthHead'
 import TxRow, { TransferRow } from '../components/TxRow'
 import OwedPanel from '../components/Owed'
-import { Empty, Sheet, Tabs, hasMouse } from '../components/ui'
+import { Empty, Tabs } from '../components/ui'
+import { FilterChips, OptionList } from '../components/FilterMenu'
 import { ExportSheet } from '../components/Sheets'
-import { CARD_CAT, fmt, fmtSigned, dayLabel, monthTitle, monthName, thisMonth, shiftMonth, owedBy, ld, sv, totalOf } from '../finance'
+import { CARD_CAT, fmt, fmtSigned, dayLabel, monthName, thisMonth, shiftMonth, owedBy, ld, sv, totalOf } from '../finance'
 
 const PAGE = 40, ANIM = 12
 const SORTS = [['fecha', 'Más recientes'], ['antiguos', 'Más antiguos'], ['monto', 'Monto mayor'], ['menor', 'Monto menor']]
@@ -43,47 +44,6 @@ export default function Movimientos({ people = [], card, onSettleAllOwed, onEdit
 }
 
 function Lista({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, cats, getCat, filters, setFilters, onEdit, onEditTransfer, onDelete, onSettle, onAdd }) {
-  // Filtro abierto: { id, wide, anchor }. En el PC es un menú bajo su botón; en el celular, una hoja desde abajo.
-  const [pick, setPick] = useState(null)
-  const menuRef = useRef(null), closedAt = useRef({})
-  const openPick = (id, anchor) => {
-    // el clic que cerró el menú (tocando su propio botón) no lo vuelve a abrir
-    if (pick?.id === id || (closedAt.current.id === id && Date.now() - closedAt.current.t < 300)) return setPick(null)
-    setPick({ id, anchor, wide: matchMedia('(min-width:640px)').matches })
-  }
-  useLayoutEffect(() => {
-    const m = menuRef.current
-    if (!pick?.wide || !m) return
-    m.showPopover()   // capa superior nativa: se cierra sola al hacer clic afuera o con Esc
-    const place = () => {
-      const a = pick.anchor.getBoundingClientRect()
-      m.style.top = a.bottom + 6 + 'px'
-      m.style.maxHeight = Math.max(200, Math.min(520, innerHeight - a.bottom - 18)) + 'px'   // nunca se sale por abajo
-      m.style.left = Math.max(8, Math.min(a.left, innerWidth - m.offsetWidth - 8)) + 'px'
-    }
-    place()
-    // Con teclado, como cualquier menú: entra en la opción marcada, ↑ ↓ Inicio Fin se mueven, Enter elige, Esc cierra
-    if (!m.querySelector('input')) m.querySelector('[aria-checked=true]')?.focus()
-    const onKey = e => {
-      const opts = [...m.querySelectorAll('[role=radio]')], i = opts.indexOf(document.activeElement)
-      const to = { ArrowDown: i + 1, ArrowUp: i < 0 ? opts.length - 1 : i - 1, Home: 0, End: opts.length - 1 }[e.key]
-      if (to === undefined || !opts.length) return
-      e.preventDefault()
-      opts[(to + opts.length) % opts.length].focus()
-    }
-    const onToggle = e => {
-      if (e.newState !== 'closed') return
-      closedAt.current = { id: pick.id, t: Date.now() }
-      if (m.contains(document.activeElement) || document.activeElement === document.body) pick.anchor.focus()   // el foco vuelve a su botón
-      setPick(null)
-    }
-    m.addEventListener('keydown', onKey)
-    const shut = () => m.matches(':popover-open') && m.hidePopover()
-    m.addEventListener('toggle', onToggle)
-    addEventListener('resize', shut)
-    addEventListener('scroll', place, { passive: true })
-    return () => { m.removeEventListener('keydown', onKey); m.removeEventListener('toggle', onToggle); removeEventListener('resize', shut); removeEventListener('scroll', place) }
-  }, [pick])
   const [exporting, setExporting] = useState(false)
   // Orden: por fecha (agrupado por día) o del monto mayor al menor (una sola lista). Se recuerda en este dispositivo.
   const [sort, setSortState] = useState(() => ld('mf_mov_sort', 'fecha'))
@@ -162,9 +122,8 @@ function Lista({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, 
     { id: 'cat', on: !!cat, label: cat ? catName || 'Categoría' : 'Categoría', dot: catObj?.color },
   ]
   // Lo que hay detrás de cada opción (cuántos movimientos y cuánto suman), con los demás filtros puestos.
-  const stats = useMemo(() => {
-    if (!pick) return null
-    const k = pick.id, s0 = q.trim().toLowerCase(), out = {}
+  const statsFor = k => {
+    const s0 = q.trim().toLowerCase(), out = {}
     const add = (key, t) => { const o = (out[key] ||= { n: 0, sum: 0 }); o.n++; o.sum += t.amount }
     for (const t of tx) {
       if ((k !== 'period' && month && !t.date.startsWith(month)) || (k !== 'type' && type && t.type !== type) || (k !== 'cat' && cat && t.category !== cat) || !inAcc(t)) continue
@@ -173,7 +132,7 @@ function Lista({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, 
       add(k === 'type' ? t.type : k === 'cat' ? t.category : k === 'period' ? t.date.slice(0, 7) : '-', t)
     }
     return out
-  }, [pick, tx, q, month, type, cat, acc]) // eslint-disable-line react-hooks/exhaustive-deps
+  }
   const clearAll = () => setFilters({ q: '', type: '', cat: '', month: '', acc: '' })
 
   return (
@@ -202,13 +161,9 @@ function Lista({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, 
           <Search aria-hidden="true" />
           <input id="search" className="input" type="search" placeholder="Buscar" title="Busca por nota, categoría o persona" value={q} onChange={e => set({ q: e.target.value })} aria-label="Buscar movimientos" aria-keyshortcuts="/" />
         </label>
-        <div className="fchips" role="group" aria-label="Filtros">
-          {FILTERS.map(({ id, on, label, dot, Icon, aria }) => (
-            <button key={id} type="button" className={`chip fchip ${label ? '' : 'is-icon'}`} aria-pressed={on} aria-haspopup="dialog" onClick={e => openPick(id, e.currentTarget)} aria-label={label ? undefined : aria} title={aria}>
-              {Icon && <Icon aria-hidden="true" />}{dot && <i className="dot" style={{ background: dot }} aria-hidden="true" />}{label && <span className="fchip-l">{label}</span>}{label && <ChevronDown className="fchip-v" aria-hidden="true" />}
-            </button>
-          ))}
-        </div>
+        <FilterChips filters={FILTERS} title={PICK_TITLE}>
+          {(id, close) => <Picker pick={id} stats={statsFor(id)} type={type} cat={cat} month={month} sort={sort} setSort={setSort} options={options} set={set} close={close} />}
+        </FilterChips>
         <button className="btn btn-ghost wide-only" onClick={() => setExporting(true)} aria-haspopup="dialog" aria-label="Exportar a Excel" title="Exportar a Excel">
           <Download aria-hidden="true" /><span className="hide-m">Exportar</span>
         </button>
@@ -249,14 +204,6 @@ function Lista({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, 
       )}
       {left > 0 && <button ref={moreRef} className="btn btn-ghost list-more" onClick={more}>Ver más movimientos ({left})</button>}
 
-      {pick?.wide && (
-        <div ref={menuRef} popover="auto" className="fmenu">
-          <Picker pick={pick.id} stats={stats} type={type} cat={cat} month={month} sort={sort} setSort={setSort} options={options} set={set} close={() => { pick.anchor.focus(); setPick(null) }} />
-        </div>
-      )}
-      <Sheet open={!!pick && !pick.wide} onClose={() => setPick(null)} title={PICK_TITLE[pick?.id]}>
-        <Picker pick={pick?.id} stats={stats} type={type} cat={cat} month={month} sort={sort} setSort={setSort} options={options} set={set} close={() => setPick(null)} />
-      </Sheet>
       <ExportSheet open={exporting} onClose={() => setExporting(false)} tx={tx} transfers={transfers} cardTx={cardTx} accounts={accounts} getCat={getCat} />
     </>
   )
@@ -268,7 +215,6 @@ const SORT_INFO = {
   fecha: [CalendarArrowDown, 'Lo último que anotaste, arriba'], antiguos: [CalendarArrowUp, 'Desde lo primero que anotaste'],
   monto: [ArrowDownWideNarrow, 'Los más grandes primero'], menor: [ArrowUpNarrowWide, 'Los más pequeños primero'],
 }
-const fold = w => (w || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 const count = o => (o?.n ? `${o.n} movimiento${o.n !== 1 ? 's' : ''}` : 'Sin movimientos')
 
 /** La lista de un filtro: cada opción dice qué hay detrás (movimientos y monto). Una sola elección con ✓; al elegir
@@ -276,8 +222,6 @@ const count = o => (o?.n ? `${o.n} movimiento${o.n !== 1 ? 's' : ''}` : 'Sin mov
 function Picker({ pick, stats, type, cat, month, sort, setSort, options, set, close }) {
   const now = thisMonth(), prev = shiftMonth(now, -1)
   const [other, setOther] = useState(() => !!month && month !== now && month !== prev)
-  const [qc, setQc] = useState('')
-  if (!pick || !stats) return null
   const period = !month ? 'todo' : other ? 'otro' : month === now ? 'este' : month === prev ? 'pasado' : 'otro'
   const choose = (apply, keep) => { apply(); if (!keep) close() }
   const st = k => stats[k]
@@ -287,9 +231,9 @@ function Picker({ pick, stats, type, cat, month, sort, setSort, options, set, cl
     onPick = v => choose(() => { setOther(v === 'otro'); set({ month: v === 'todo' ? '' : v === 'este' ? now : v === 'pasado' ? prev : month || shiftMonth(now, -2) }) }, v === 'otro')
     items = [
       { v: 'todo', l: 'Todo el tiempo', sub: count(st('')), Icon: Layers },
-      { v: 'este', l: 'Este mes', sub: `${monthTitle(now)} · ${count(st(now))}`, Icon: CalendarDays },
-      { v: 'pasado', l: 'Mes pasado', sub: `${monthTitle(prev)} · ${count(st(prev))}`, Icon: CalendarDays },
-      { v: 'otro', l: 'Elegir un mes', sub: period === 'otro' ? `${monthTitle(month)} · ${count(st(month))}` : 'Cualquier mes anterior', Icon: CalendarSearch },
+      { v: 'este', l: 'Este mes', sub: `${monthName(now)} · ${count(st(now))}`, Icon: CalendarDays },
+      { v: 'pasado', l: 'Mes pasado', sub: `${monthName(prev)} · ${count(st(prev))}`, Icon: CalendarDays },
+      { v: 'otro', l: 'Elegir un mes', sub: period === 'otro' ? `${monthName(month)} ${month.slice(0, 4)} · ${count(st(month))}` : 'Cualquier mes anterior', Icon: CalendarSearch },
     ]
   } else if (pick === 'type') {
     value = type
@@ -302,11 +246,9 @@ function Picker({ pick, stats, type, cat, month, sort, setSort, options, set, cl
   } else if (pick === 'cat') {
     value = cat
     onPick = v => choose(() => set({ cat: v }))
-    const f = fold(qc)
     items = [
-      ...(f ? [] : [{ v: '', l: 'Todas', sub: count(st('')), Icon: Layers }]),
-      ...options.filter(c => !f || fold(c.name).includes(f))
-        .map(c => ({ v: c.id, l: c.name, sub: count(st(c.id)), amt: st(c.id) && fmt(st(c.id).sum), color: c.color, n: st(c.id)?.sum || 0 }))
+      { v: '', l: 'Todas', sub: count(st('')), Icon: Layers },
+      ...options.map(c => ({ v: c.id, l: c.name, sub: count(st(c.id)), amt: st(c.id) && fmt(st(c.id).sum), color: c.color, n: st(c.id)?.sum || 0 }))
         .sort((a, b) => b.n - a.n || a.l.localeCompare(b.l)),
     ]
   } else {
@@ -315,28 +257,11 @@ function Picker({ pick, stats, type, cat, month, sort, setSort, options, set, cl
     items = SORTS.map(([v, l]) => ({ v, l, sub: SORT_INFO[v][1], Icon: SORT_INFO[v][0] }))
   }
   return (
-    <div className={`filters picker is-${pick}`}>
-      {pick === 'cat' && options.length > 8 && (
-        <label className="search picker-search">
-          <Search aria-hidden="true" />
-          <input className="input" type="search" placeholder="Buscar categoría" value={qc} onChange={e => setQc(e.target.value)} autoFocus={hasMouse()} aria-label="Buscar categoría" />
-        </label>
-      )}
-      <ul className="set-rows" role="radiogroup" aria-label={PICK_TITLE[pick]}>
-        {items.map(({ v, l, sub, amt, Icon, color, cls }) => (
-          <li key={v}><button type="button" className="set-row opt" role="radio" aria-checked={value === v} onClick={() => onPick(v)}>
-            <span className={`opt-ico ${cls || ''}`} style={color ? { '--c': color } : undefined} aria-hidden="true">{Icon ? <Icon /> : <i />}</span>
-            <span className="set-row-txt"><b>{l}</b>{sub && <small>{sub}</small>}</span>
-            {amt && <span className="num opt-amt">{amt}</span>}
-            <Check className={`set-check ${value === v ? '' : 'off'}`} aria-hidden="true" />
-          </button></li>
-        ))}
-        {!items.length && <li className="opt-none">Ninguna categoría se llama así.</li>}
-      </ul>
+    <OptionList label={PICK_TITLE[pick]} items={items} value={value} onPick={onPick} search={pick === 'cat' && 'Buscar categoría'}>
       {pick === 'period' && period === 'otro' && <>
         <MonthSwitch month={month} setMonth={m => set({ month: m })} />
         <div className="actions"><button type="button" className="btn btn-brass" onClick={close}>Listo</button></div>
       </>}
-    </div>
+    </OptionList>
   )
 }

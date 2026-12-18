@@ -1,8 +1,9 @@
 import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { Archive, ArchiveRestore, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, CreditCard, Download, HandCoins, Pencil, Plus, SlidersHorizontal, Trash2, User, Users, RotateCcw, ShoppingBag, X } from 'lucide-react'
+import { Archive, ArchiveRestore, ArrowDownWideNarrow, ArrowUpDown, ArrowUpNarrowWide, CalendarArrowDown, CalendarArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, CreditCard, Download, HandCoins, Pencil, Plus, SlidersHorizontal, Trash2, User, Users, RotateCcw, ShoppingBag, X, Layers, Search } from 'lucide-react'
 import CreditCardFace from '../components/CreditCardFace'
 import { Empty, Money, Seg, Sheet, Tabs } from '../components/ui'
 import { ExportSheet } from '../components/Sheets'
+import { FilterChips, OptionList, fold } from '../components/FilterMenu'
 // Las gráficas pesan: se cargan solo al abrir su pestaña.
 const CardCharts = lazy(() => import('../components/CardCharts'))
 import {
@@ -24,6 +25,10 @@ const OWED = {
   late: c => `Venció el ${dayShort(c.pay)} · aún te deben`,
   done: () => 'Todo cobrado',
 }
+const CARD_SORTS = [
+  ['fecha', 'Más recientes', 'La última compra, arriba', CalendarArrowDown], ['antiguos', 'Más antiguas', 'Desde la primera del ciclo', CalendarArrowUp],
+  ['monto', 'Monto mayor', 'Las más grandes primero', ArrowDownWideNarrow], ['menor', 'Monto menor', 'Las más pequeñas primero', ArrowUpNarrowWide],
+]
 const names = list => list.length <= 2 ? list.join(' y ') : `${list.slice(0, 2).join(', ')} y ${list.length - 2} más`
 
 export default function Tarjeta({ tx = [], onEditPayment, card, cardTx, cardPaid, owedArchived = {}, onArchiveCut, onAutoArchived, getCat, onSetup, onAdd, onEdit, onDelete, onToggleSettled, onSettlePerson, onTogglePaid }) {
@@ -32,6 +37,8 @@ export default function Tarjeta({ tx = [], onEditPayment, card, cardTx, cardPaid
   const shownView = useDeferredValue(view)           // la píldora se mueve ya; la pestaña se dibuja en pedacitos
   const [filter, setFilter] = useState('all')       // all | own | ext | <personKey>
   const [catF, setCatF] = useState('')              // '' = todas las categorías
+  const [q, setQ] = useState('')
+  const [sort, setSort] = useState('fecha')
   const [openP, setOpenP] = useState(null)
   // «Te deben»: qué cortes se ven desplegados y si se archivan solos los ya cobrados (se guarda en este dispositivo)
   const [prefs, setPrefsState] = useState(() => ({ open: 'last', archive: true, ...ld('mf_deben_prefs', {}) }))
@@ -87,14 +94,54 @@ export default function Tarjeta({ tx = [], onEditPayment, card, cardTx, cardPaid
   const latest = Object.keys(co.cycles).sort().pop() || co.curCut
   const lastCut = latest > co.curCut ? latest : co.curCut
 
+  const isWho = (t, w) => w === 'all' || (w === 'own' ? !t.who : w === 'ext' ? !!t.who : personKey(t.who) === w)
+  const s0 = fold(q.trim())
+  const inQ = t => !s0 || fold(t.note).includes(s0) || fold(t.who).includes(s0) || fold(getCat('expense', t.category).name).includes(s0)
+  const dir = sort === 'antiguos' || sort === 'menor' ? -1 : 1
   const list = cyc.items
-    .filter(t => filter === 'all' || (filter === 'own' ? !t.who : filter === 'ext' ? !!t.who : personKey(t.who) === filter))
-    .filter(t => !catF || t.category === catF)
-    .sort((a, b) => b.date.localeCompare(a.date) || Number(b.id) - Number(a.id))
+    .filter(t => isWho(t, filter) && (!catF || t.category === catF) && inQ(t))
+    .sort(sort === 'monto' || sort === 'menor'
+      ? (a, b) => dir * (b.amount - a.amount) || b.date.localeCompare(a.date)
+      : (a, b) => dir * (b.date.localeCompare(a.date) || Number(b.id) - Number(a.id)))
   const cyclePeople = peopleSummary(cyc.items)
   const cycleCats = [...new Set(cyc.items.map(t => t.category))].map(id => getCat('expense', id))
   const listTotal = list.reduce((a, t) => a + t.amount, 0)
-  const filtered = filter !== 'all' || !!catF
+  const filtered = filter !== 'all' || !!catF || !!q
+  const clearFilters = () => { setFilter('all'); setCatF(''); setQ('') }
+  // Filtros a la vista, igual que en Movimientos: el ciclo ya es el periodo, así que aquí van «De quién» y «Categoría».
+  const whoP = cyclePeople.find(p => p.key === filter), catO = catF && getCat('expense', catF)
+  const FILTERS = [
+    { id: 'sort', on: sort !== 'fecha', label: sort !== 'fecha' ? CARD_SORTS.find(x => x[0] === sort)[1] : '', Icon: ArrowUpDown, aria: 'Ordenar' },
+    { id: 'who', on: filter !== 'all', label: filter === 'all' ? 'De quién' : filter === 'own' ? 'Mías' : filter === 'ext' ? 'De otros' : whoP?.name || 'De quién', dot: filter === 'own' ? 'var(--own)' : filter !== 'all' ? 'var(--ext)' : undefined },
+    { id: 'cat', on: !!catF, label: catO ? catO.name : 'Categoría', dot: catO?.color },
+  ]
+  // Cuántas compras y cuánto suman detrás de cada opción, con el otro filtro y la búsqueda puestos.
+  const statsFor = k => {
+    const out = {}, add = (key, t) => { const o = (out[key] ||= { n: 0, sum: 0 }); o.n++; o.sum += t.amount }
+    for (const t of cyc.items) {
+      if ((k !== 'who' && !isWho(t, filter)) || (k !== 'cat' && catF && t.category !== catF) || !inQ(t)) continue
+      add('', t)
+      if (k === 'cat') add(t.category, t)
+      if (k === 'who') { add(t.who ? 'ext' : 'own', t); if (t.who) add(personKey(t.who), t) }
+    }
+    return out
+  }
+  const pickList = (id, close) => {
+    const st = statsFor(id), n = o => (o?.n ? `${o.n} compra${o.n !== 1 ? 's' : ''}` : 'Sin compras'), amt = o => o && fmt(o.sum)
+    const choose = f => v => { f(v); close() }
+    if (id === 'sort') return <OptionList label="Ordenar por" value={sort} onPick={choose(setSort)}
+      items={CARD_SORTS.map(([v, l, sub, Icon]) => ({ v, l, sub, Icon }))} />
+    if (id === 'who') return <OptionList label="De quién" value={filter} onPick={choose(setFilter)} search="Buscar persona" items={[
+      { v: 'all', l: 'Todas', sub: n(st['']), Icon: Layers },
+      { v: 'own', l: 'Mías', sub: n(st.own), amt: amt(st.own), color: 'var(--own)' },
+      ...(cyclePeople.length ? [{ v: 'ext', l: 'De otras personas', sub: n(st.ext), amt: amt(st.ext), color: 'var(--ext)' }] : []),
+      ...cyclePeople.map(p => ({ v: p.key, l: p.name, sub: n(st[p.key]), amt: amt(st[p.key]), Icon: User, cls: 'is-ext', s: st[p.key]?.sum || 0 })).sort((a, b) => b.s - a.s),
+    ]} />
+    return <OptionList label="Categoría" value={catF} onPick={choose(setCatF)} search="Buscar categoría" items={[
+      { v: '', l: 'Todas', sub: n(st['']), Icon: Layers },
+      ...cycleCats.map(c => ({ v: c.id, l: c.name, sub: n(st[c.id]), amt: amt(st[c.id]), color: c.color, s: st[c.id]?.sum || 0 })).sort((a, b) => b.s - a.s || a.l.localeCompare(b.l)),
+    ]} />
+  }
   const usedPct = card.limit > 0 ? Math.min(co.usedTotal / card.limit, 1) : 0
   const lastOwed = shown.find(c => c.state !== 'late') || shown[0]
   const isOpen = c => toggled[c.cut] ?? (prefs.open === 'all' || (prefs.open === 'last' && c === lastOwed))
@@ -103,6 +150,7 @@ export default function Tarjeta({ tx = [], onEditPayment, card, cardTx, cardPaid
     setSel(key)
     setFilter(who)
     setCatF(cat)
+    setQ('')
     setView('compras')
     const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     tabsRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
@@ -196,7 +244,7 @@ export default function Tarjeta({ tx = [], onEditPayment, card, cardTx, cardPaid
             <h3>Compras del {dayShort(start)} al {dayShort(cut)}</h3>
             <span className="spacer" />
             {filtered && list.length > 0 && <b className="num">{fmt(listTotal)}</b>}
-            {filtered && <button className="btn btn-ghost btn-sm" onClick={() => { setFilter('all'); setCatF('') }}><X aria-hidden="true" />Quitar filtros</button>}
+            {filtered && <button className="btn btn-ghost btn-sm" onClick={clearFilters}><X aria-hidden="true" />Quitar filtros</button>}
             {cardTx.length > 0 && (
               <button className="btn btn-ghost btn-sm" onClick={() => setExporting(true)} aria-haspopup="dialog" aria-label="Exportar a Excel" title="Exportar a Excel">
                 <Download aria-hidden="true" /><span className="wide-only">Exportar</span>
@@ -204,25 +252,19 @@ export default function Tarjeta({ tx = [], onEditPayment, card, cardTx, cardPaid
             )}
             <p>{filtered ? `${list.length} de ${cyc.items.length}` : cyc.items.length} compra{cyc.items.length !== 1 ? 's' : ''}</p>
           </div>
-          {cyc.items.length > 0 && (
-            <div className="chips" role="group" aria-label="Filtrar compras">
-              <button className="chip" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>Todas</button>
-              <button className="chip" aria-pressed={filter === 'own'} onClick={() => setFilter('own')}><i className="dot" style={{ background: 'var(--own)' }} aria-hidden="true" />Mías</button>
-              {cyclePeople.length > 0 && <button className="chip" aria-pressed={filter === 'ext'} onClick={() => setFilter('ext')}><i className="dot" style={{ background: 'var(--ext)' }} aria-hidden="true" />De otros</button>}
-              {cyclePeople.map(p => (
-                <button key={p.key} className="chip" aria-pressed={filter === p.key} onClick={() => setFilter(filter === p.key ? 'all' : p.key)}><User aria-hidden="true" />{p.name}</button>
-              ))}
-              {cycleCats.length > 1 && cycleCats.map(c => (
-                <button key={c.id} className="chip" aria-pressed={catF === c.id} onClick={() => setCatF(catF === c.id ? '' : c.id)}>
-                  <i className="dot" style={{ background: c.color }} aria-hidden="true" />{c.name}
-                </button>
-              ))}
+          {cyc.items.length > 1 && (
+            <div className="toolbar buys-tools">
+              <label className="search">
+                <Search aria-hidden="true" />
+                <input className="input" type="search" placeholder="Buscar" title="Busca por nota, categoría o persona" value={q} onChange={e => setQ(e.target.value)} aria-label="Buscar compras" />
+              </label>
+              <FilterChips filters={FILTERS} title={{ sort: 'Ordenar por', who: 'De quién', cat: 'Categoría' }}>{pickList}</FilterChips>
             </div>
           )}
           {list.length === 0 ? (
             <Empty Icon={ShoppingBag} title={cyc.items.length ? 'Nada con ese filtro' : 'Sin compras en este ciclo'}
-              action={!cyc.items.length && <button className="btn btn-brass" onClick={() => onAdd()}>Registrar una compra</button>}>
-              {cyc.items.length ? 'Toca «Todas» para ver de nuevo todas las compras.' : `Las compras entre el ${dayShort(start)} y el ${dayShort(cut)} aparecen aquí.`}
+              action={cyc.items.length ? <button className="btn btn-ghost" onClick={clearFilters}>Quitar filtros</button> : <button className="btn btn-brass" onClick={() => onAdd()}>Registrar una compra</button>}>
+              {cyc.items.length ? 'Prueba con otra palabra o quita los filtros.' : `Las compras entre el ${dayShort(start)} y el ${dayShort(cut)} aparecen aquí.`}
             </Empty>
           ) : (
             <div className="txlist">
