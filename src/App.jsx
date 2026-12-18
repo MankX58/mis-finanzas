@@ -21,7 +21,7 @@ const tabFromHash = () => { const h = location.hash.slice(1); return TABS.some(t
 export default function App({ user, initial, onChange, onSignOut, onDeleteAccount, sync, onRetry }) {
   const [tab, setTabState] = useState(tabFromHash)
   const setTab = useCallback(t => {
-    if (t !== tabFromHash()) history.pushState(null, '', '#' + t)
+    if (t !== tabFromHash()) history.pushState({ from: tabFromHash() }, '', '#' + t)
     setTabState(t)
   }, [])
   useEffect(() => {

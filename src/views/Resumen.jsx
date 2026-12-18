@@ -73,7 +73,7 @@ export default function Resumen({ tx, accounts = [], balances = {}, balance, fre
       </div>
       <p className="muted small">
         {free.source === 'auto' ? `El ${dayShort(free.next)} suele entrarte plata (lo vemos en tus ingresos). ` : free.source === 'manual' ? `Tu próximo ingreso: el ${dayShort(free.next)}, como lo pusiste en Ajustes. ` : 'Aún no vemos un ingreso que se repita: contamos hasta fin de mes. '}
-        <button type="button" className="linkish" onClick={() => { sv('mf_ajustes_view', 'privacidad'); goTo('ajustes') }}>Cambiar cuándo te pagan</button>
+        <button type="button" className="linkish" onClick={() => { sv('mf_ajustes_open', 'ingreso'); goTo('ajustes') }}>Cambiar cuándo te pagan</button>
       </p>
     </div>
   )
@@ -86,7 +86,7 @@ export default function Resumen({ tx, accounts = [], balances = {}, balance, fre
         <div className="panel rise" style={{ '--i': 0, marginBottom: 16 }}>
           <Empty Icon={Wallet} title="Empieza por lo que tienes hoy"
             action={<><button className="btn btn-brass" onClick={onAdd}>Registrar un gasto o ingreso</button>
-              <button className="btn btn-ghost" onClick={() => { sv('mf_ajustes_view', 'cuentas'); goTo('ajustes') }}>Anotar mis cuentas</button></>}>
+              <button className="btn btn-ghost" onClick={() => { sv('mf_ajustes_open', 'cuentas'); goTo('ajustes') }}>Anotar mis cuentas</button></>}>
             Anota cuánto hay en tus cuentas o tu primer movimiento. Con eso la app te dice cuánto puedes gastar al día sin quedarte corto.
           </Empty>
         </div>

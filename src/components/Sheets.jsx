@@ -77,8 +77,18 @@ function DateField({ id, value, onChange, label = '¿Cuándo fue?' }) {
   )
 }
 
-/** «Es de otra persona»: interruptor y nombre, con las personas conocidas a un toque. */
+/** «Es de otra persona»: interruptor y nombre. La misma casilla busca entre las personas conocidas: sin escribir se ven
+ *  las que usaste hace poco (con 15 personas no hay que deslizar una tira larga); al escribir, solo las que coinciden. */
+const RECENT = 6
+const fold = w => personKey(w).normalize('NFD').replace(/[\u0300-\u036f]/g, '')   // «José» lo encuentra «jose»
+
 function WhoField({ id, on, onToggle, who, setWho, people, title, sub, label }) {
+  const [all, setAll] = useState(false)
+  const recent = useMemo(() => [...people].sort((a, b) => last(b).localeCompare(last(a))), [people])
+  const q = fold(who)
+  const exact = people.some(p => p.key === personKey(who))
+  const matches = q && !exact ? recent.filter(p => fold(p.name).includes(q)) : recent
+  const shown = q && !exact ? matches : all ? recent : recent.slice(0, RECENT)
   return (
     <>
       <div className="field">
@@ -90,17 +100,21 @@ function WhoField({ id, on, onToggle, who, setWho, people, title, sub, label }) 
       {on && (
         <div className="field">
           <label htmlFor={id}>{label}</label>
-          <input id={id} className="input" placeholder="Ej: Mamá" value={who} onChange={e => setWho(e.target.value)} autoComplete="off" />
+          <input id={id} className="input" placeholder={people.length ? 'Busca o escribe un nombre' : 'Ej: Mamá'} value={who}
+            onChange={e => setWho(e.target.value)} autoComplete="off" enterKeyHint="done" aria-describedby={`${id}-hint`} />
           {people.length > 0 && (
-            <div className="chips" style={{ marginTop: 2 }}>
-              {people.map(p => <button key={p.key} type="button" className="chip" aria-pressed={personKey(who) === p.key} onClick={() => setWho(p.name)}><Users aria-hidden="true" />{p.name}</button>)}
+            <div className="chips wrap" role="group" aria-label={q && !exact ? 'Personas que coinciden' : 'Personas recientes'}>
+              {shown.map(p => <button key={p.key} type="button" className="chip" aria-pressed={personKey(who) === p.key} onClick={() => setWho(p.name)}><Users aria-hidden="true" />{p.name}</button>)}
+              {!q && !all && people.length > RECENT && <button type="button" className="chip chip-more" onClick={() => setAll(true)}>Ver todas ({people.length})</button>}
             </div>
           )}
+          <p className="who-hint" id={`${id}-hint`} aria-live="polite">{q && !exact && !matches.length ? `«${who.trim()}» se agregará como persona nueva.` : ''}</p>
         </div>
       )}
     </>
   )
 }
+const last = p => p.items.reduce((m, t) => (t.date > m ? t.date : m), '')
 
 // ─── REGISTRAR: gasto, ingreso, compra con tarjeta o mover entre cuentas ───────
 // Un solo botón «Registrar» (abajo al centro en el celular, arriba en la barra del PC) abre siempre esta hoja.

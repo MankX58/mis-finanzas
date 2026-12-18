@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
-import { ChevronRight, List, GlassWater, Plus, Target, TriangleAlert } from 'lucide-react'
-import MonthHead, { MoneySwitch } from '../components/MonthHead'
+import { ChevronLeft, ChevronRight, List, GlassWater, Plus, Target, TriangleAlert } from 'lucide-react'
+import MonthHead from '../components/MonthHead'
 import { Empty, Money, Tabs } from '../components/ui'
 import { ChartPanel } from '../components/charts/kit'
 import Vasos from '../components/charts/Vasos'
@@ -25,10 +25,13 @@ export default function Presupuesto({ tx, budgets, getCat, month, setMonth, onNe
 
   return (
     <div className="view">
+      {/* En el celular es una pantalla dentro de Movimientos: «Atrás» vuelve allá (y el botón Atrás de Android también) */}
+      <button type="button" className="set-back narrow-only" onClick={() => (history.state?.from === 'movimientos' ? history.back() : goTo('movimientos'))}>
+        <ChevronLeft aria-hidden="true" />Movimientos
+      </button>
       <MonthHead title="Presupuesto" sub="Un límite al mes por categoría, para no pasarte." month={month} setMonth={setMonth}>
         <button className="btn btn-brass" onClick={onNew}><Plus aria-hidden="true" />Nuevo presupuesto</button>
       </MonthHead>
-      <MoneySwitch current="presupuesto" goTo={goTo} />
 
       {budgets.length === 0 ? (
         <div className="panel rise" style={{ '--i': 1 }}>

@@ -125,18 +125,7 @@
 .brow-foot span:last-child{margin-left:auto}
 
 /* ─── CATEGORÍAS ───────────────────────────────────────────────────────────── */
-.catgrid{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));gap:10px}
 .cat-note{margin:0 0 12px;font-size:.88rem}
-/* Todas iguales: nombre y movimientos a la izquierda, lo del mes a la derecha, siempre en dos renglones */
-.catcard{width:100%;min-height:68px;display:flex;align-items:center;gap:12px;padding:12px 12px 12px 16px;text-align:left;background:var(--ink-1);border:1px solid var(--line);border-radius:14px;transition:border-color .2s,scale .22s var(--snap)}
-.catcard:hover{border-color:var(--line-2)}
-.catcard-dot{flex:none;width:12px;height:12px;border-radius:50%}
-.catcard-name{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.catcard-name b{font-size:1rem;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.catcard-name small{font-size:.84rem;color:var(--text-2);white-space:nowrap}
-.catcard-amt{flex:none;font-size:.95rem;font-weight:600}
-.catcard-amt.zero{color:var(--muted);font-weight:500}
-.catcard-chev{flex:none;width:18px;height:18px;color:var(--muted)}
 
 /* ─── MOVIMIENTOS ──────────────────────────────────────────────────────────── */
 .toolbar{display:flex;gap:10px;margin-bottom:12px}
@@ -423,31 +412,12 @@
 .catpick{display:flex;flex-wrap:wrap;gap:8px}
 
 /* ─── ajustes: mismo formato que Mi semestre (cuenta a la izquierda, grupos a la derecha) ─── */
-.settings{display:grid;gap:24px;max-width:980px}
-@media (min-width:1080px){.settings{grid-template-columns:17rem minmax(0,1fr);align-items:start}.settings .account{position:sticky;top:40px}}
-.account{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px}
-.account-id{display:flex;flex-direction:column;align-items:center;max-width:100%;min-width:0}
-.account-links a{display:inline-block;padding:12px 4px;color:var(--text-2);text-decoration:none;border-radius:8px;transition:color .2s}
-.account-links a:hover{color:var(--text);text-decoration:underline;text-underline-offset:3px}
-.account .avatar-img{border-radius:18px;margin-bottom:4px}
-.account b{font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.account-id span{font-size:.88rem;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.account-out{width:100%;margin-top:12px}
-.account-out:hover{color:var(--alert);border-color:color-mix(in srgb,var(--alert) 40%,transparent);background:color-mix(in srgb,var(--alert) 10%,transparent)}
-@media (max-width:1079px){
-  .account{display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr);text-align:left;column-gap:14px;row-gap:4px}
-  .account .avatar-img{grid-row:span 1;margin:0}
-  .account-id{align-items:flex-start}
-  .account-out,.account-links,.account .other-apps{grid-column:1/-1}
-  .account-links{justify-self:start}
-}
 .grad-brass{background:var(--brass)}
 
 .section-h{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
 .section-h .spacer{flex:1}
 
 /* ─── cuentas (efectivo, bancos…) ─── */
-.settings-col{display:flex;flex-direction:column;gap:28px;min-width:0}
 .acc-intro{display:flex;gap:16px;align-items:flex-start}
 .acc-intro :is(h2,h3){font-size:1rem;margin-bottom:4px}
 .acc-intro p{font-size:.95rem;max-width:58ch}
@@ -458,15 +428,6 @@
 .steps li::marker{color:var(--brass);font-weight:700}
 .acc-total{font-size:.95rem;color:var(--text-2)}
 .acc-total b{color:var(--text)}
-.acclist{list-style:none;display:grid;grid-template-columns:minmax(0,1fr);gap:8px}   /* con letra grande la fila no ensancha la lista: el nombre se corta con … */
-.accrow{width:100%;display:flex;align-items:center;gap:12px;padding:12px 14px;min-height:64px;text-align:left;background:var(--ink-1);border:1px solid var(--line);border-radius:14px;transition:border-color .2s,scale .22s var(--snap)}
-button.accrow:hover{border-color:var(--line-2)}
-.accrow .dot{width:12px;height:12px;flex:none;border-radius:50%}
-.accrow-name{flex:1;min-width:0;display:flex;flex-direction:column}
-.accrow-name b{font-weight:600;font-size:1rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.accrow-name small{font-size:.84rem;color:var(--text-2)}
-.accrow-edit{width:16px;height:16px;color:var(--muted);flex:none}
-.accrow.none{border-style:dashed;background:transparent}
 @media (max-width:520px){.acc-intro{flex-direction:column}}
 
 /* saldos por cuenta en Movimientos: tarjetas pequeñas que además filtran */
@@ -529,15 +490,50 @@ button.accrow:hover{border-color:var(--line-2)}
 .set-actions{display:flex;flex-wrap:wrap;gap:10px}
 .danger-zone{border-color:color-mix(in srgb,var(--alert) 35%,var(--line))}
 .danger-zone form{display:grid;gap:12px;max-width:26rem}
-.out-ask{grid-column:1/-1;display:grid;gap:8px;margin-top:12px;text-align:left}
 .out-ask p{font-size:.9rem;color:var(--text-2)}
-.account-links{display:flex;gap:14px}
 .after-line{margin-top:8px}
 @keyframes spin{to{transform:rotate(360deg)}}
 .sync.is-saving svg{animation:spin 1s linear infinite}
-.money-switch{margin:0 0 16px}
 .daygroup :is(h2,h3) em.ext{color:#b9b0f4}
 .with-ico{display:inline-flex;align-items:center;gap:6px}
 .with-ico svg{flex:none;width:15px;height:15px}
 .bar-2{display:flex;gap:2px}
 .bar-2>b{border-radius:0}.bar-2>b:first-child{border-radius:99px 0 0 99px}.bar-2>b:last-child{border-radius:0 99px 99px 0}
+
+/* ─── AJUSTES: lista agrupada como en cualquier app (celular) y menú + sección (PC) ─── */
+.out-ask{display:grid;gap:8px}
+.set-nav{display:grid;grid-template-columns:minmax(0,1fr);gap:22px;align-content:start;min-width:0}
+.set-group-h{font-family:var(--sans);font-size:.84rem;font-weight:600;color:var(--muted);margin:0 4px 8px}
+.set-rows{list-style:none;background:var(--ink-1);border:1px solid var(--line);border-radius:16px;overflow:hidden;min-width:0}
+.set-rows>li+li{border-top:1px solid var(--line)}
+.set-row,.set-profile{width:100%;display:flex;align-items:center;gap:14px;min-height:60px;padding:10px 16px;text-align:left;color:var(--text);text-decoration:none;background:none;border:0;transition:background-color .15s}
+:is(button,a).set-row:hover,.set-profile:hover{background:var(--ink-2)}
+:is(button,a).set-row:active,.set-profile:active{background:var(--ink-3)}
+.set-row[aria-current=page],.set-profile[aria-current=page]{background:var(--ink-2)}
+.set-row[aria-current=page] .set-ico{color:var(--brass)}
+.set-profile{background:var(--ink-1);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.set-ico{flex:none;width:20px;height:20px;color:var(--text-2)}
+.set-row .dot{flex:none;width:12px;height:12px;border-radius:50%;margin:0 4px}
+.set-row-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.set-row-txt b{font-weight:600;font-size:1rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.set-row-txt small{font-size:.84rem;color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.set-val{flex:none;font-weight:600;font-size:.95rem}
+.set-chev{flex:none;width:18px;height:18px;color:var(--muted)}
+.set-out .set-row b{color:var(--alert)}
+.set-out .set-ico{color:var(--alert)}
+.set-page{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-content:start;min-width:0}
+.set-page-head h1{font-family:var(--sans);font-weight:600;font-size:clamp(1.75rem,5vw,2.25rem);line-height:1.05;letter-spacing:-.03em}
+.set-page-head h2{font-size:1.375rem}
+.set-page-head p{margin-top:6px;max-width:58ch;font-size:.95rem}
+.set-back{display:inline-flex;align-items:center;gap:2px;min-height:44px;margin:0 0 6px -10px;padding:0 10px 0 4px;border-radius:10px;background:none;border:0;color:var(--brass);font-weight:600;font-size:.95rem}
+.set-back svg{width:22px;height:22px}
+.set-back:hover{background:var(--ink-2)}
+.set-me{display:flex;align-items:center;gap:14px}
+.set-me .avatar-img{border-radius:16px}
+.set-page .other-apps{margin:0;padding:0;border:0}
+.set-page .section-h{margin-bottom:0}
+.set-page .cat-note{margin:0}
+.set-shell{display:grid;grid-template-columns:19.5rem minmax(0,1fr);gap:28px;align-items:start;max-width:1040px}
+.set-shell .set-nav{position:sticky;top:24px;gap:18px}
+.set-shell .set-row,.set-shell .set-profile{min-height:52px}
+@media (max-width:639px){.pagehead:has(>.head-link){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;column-gap:12px}.pagehead:has(>.head-link) .spacer{display:none}.head-link{margin-top:2px}}

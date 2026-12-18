@@ -1,6 +1,6 @@
 import { startTransition, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { Search, ReceiptText, X, Wallet, SlidersHorizontal, ArrowDownRight, ArrowUpRight, Download } from 'lucide-react'
-import MonthHead, { MonthSwitch, MoneySwitch } from '../components/MonthHead'
+import { Search, ReceiptText, Target, X, Wallet, SlidersHorizontal, ArrowDownRight, ArrowUpRight, Download } from 'lucide-react'
+import MonthHead, { MonthSwitch } from '../components/MonthHead'
 import TxRow, { TransferRow } from '../components/TxRow'
 import OwedPanel from '../components/Owed'
 import { Empty, Seg, Sheet, Tabs } from '../components/ui'
@@ -18,8 +18,10 @@ export default function Movimientos({ people = [], card, onSettleAllOwed, onEdit
   const owing = loans.filter(p => p.pending > 0).length
   return (
     <div className="view">
-      <MonthHead title="Movimientos" sub="Todo lo que entra y sale, día por día." />
-      <MoneySwitch current="movimientos" goTo={goTo} />
+      {/* En el celular Presupuesto no tiene lugar en la barra de abajo: se abre desde aquí como una pantalla dentro de Movimientos */}
+      <MonthHead title="Movimientos" sub="Todo lo que entra y sale, día por día.">
+        <button className="btn btn-ghost btn-sm narrow-only head-link" onClick={() => goTo('presupuesto')}><Target aria-hidden="true" />Presupuesto</button>
+      </MonthHead>
       {loans.length > 0 && (
         <div className="rise">
           <Tabs label="Secciones de movimientos" value={tab} onChange={setTab} options={[
