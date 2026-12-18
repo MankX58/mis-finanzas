@@ -1,6 +1,6 @@
 /* ═══ MIS FINANZAS ═══════════════════════════════════════════════════════════
-   Sistema de la marca: un solo negro cálido (#1b1305) de fondo y superficies que suben de tono con trazos finos,
-   sin sombras. Papel (#f5f2ea) para el texto y lo que entra; latón (#e8b04b) para lo gastado, lo tuyo y la acción
+   Fondo negro neutro (#121214), sin tinte, y superficies grises que suben de tono con trazos finos, sin sombras.
+   El negro cálido de la marca (#1b1305) queda para el logo y las piezas de anuncios: en la app entera se sentía entintado. Papel (#f5f2ea) para el texto y lo que entra; latón (#e8b04b) para lo gastado, lo tuyo y la acción
    principal; violeta (#9085e9) solo para la plata de otras personas. El coral queda para alertas reales
    (vencido, pasado del límite, error) y el verde para confirmar (al día, guardado). Sora para el texto y
    JetBrains Mono con cifras tabulares para montos, porcentajes y fechas. */
@@ -9,20 +9,20 @@
 
 *{box-sizing:border-box;margin:0;padding:0}
 :root{
-  /* superficies: el negro cálido de la marca y tres pasos más claros (contraste medido: texto ≥ 12:1, secundario ≥ 5:1) */
-  --ink-0:#1b1305;      /* fondo */
-  --ink-1:#231a0c;      /* panel */
-  --ink-2:#2c2213;      /* panel elevado / campo */
-  --ink-3:#372b19;      /* hover */
-  --line:#3a2e1d;       /* trazo fino */
-  --line-2:#4d3f29;     /* trazo fuerte */
-  --text:#f5f2ea;       /* papel */
-  --text-2:#d9d1c1;
-  --muted:#ab9f88;
+  /* superficies: negro neutro y tres grises más claros (contraste medido: texto ≥ 12:1, secundario ≥ 5:1 en todas) */
+  --ink-0:#121214;      /* fondo */
+  --ink-1:#1a1b1e;      /* panel */
+  --ink-2:#232428;      /* panel elevado / campo */
+  --ink-3:#2d2e33;      /* hover */
+  --line:#2e2f34;       /* trazo fino */
+  --line-2:#44454c;     /* trazo fuerte */
+  --text:#f3f3f1;
+  --text-2:#d4d4d0;
+  --muted:#a2a29d;
   --brass:#e8b04b;      /* lo gastado, lo tuyo y la acción principal */
-  --brass-ink:#1b1305;
+  --brass-ink:#121214;
   --spent:var(--brass); /* gráficos: lo que salió */
-  --earned:#d9d1c1;     /* gráficos: lo que entró */
+  --earned:#d4d4d0;     /* gráficos: lo que entró */
   --good:#8fd0a8;       /* confirmar: al día, guardado, cobrado */
   --alert:#f2876d;      /* solo alertas reales, siempre con texto o ícono */
   --warn:#f3cf7a;       /* por vencer */
@@ -398,7 +398,7 @@ h1,h2,h3{text-wrap:balance}
 textarea.input{height:auto;min-height:76px;padding:12px 14px;resize:vertical}
 .input:hover{border-color:var(--line-2)}
 .input:focus{border-color:var(--brass);box-shadow:0 0 0 4px color-mix(in srgb,var(--brass) 14%,transparent)}
-.input::placeholder{color:#968a73}
+.input::placeholder{color:#8f8f8a}
 select.input{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238c919b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:38px}
 select.input option{background:var(--ink-2)}
 input[type=date].input{color-scheme:dark}
@@ -427,7 +427,7 @@ dialog.sheet{
 }
 .sheet-in{padding:0 20px}
 dialog.sheet[open]{animation:sheetUp .45s var(--ease)}
-dialog.sheet::backdrop{background:rgba(10,7,2,.74)}   /* sin desenfoque ni fundido: sin aceleración por GPU el desenfoque de pantalla completa
+dialog.sheet::backdrop{background:rgba(6,6,8,.74)}   /* sin desenfoque ni fundido: sin aceleración por GPU el desenfoque de pantalla completa
    costaba ~70 ms por cuadro y trababa todo lo que se mueve en la hoja (la píldora, al elegir una opción). Fondo más oscuro en su lugar. */
 .sheet-top{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:8px 0 14px;touch-action:none;cursor:grab}
 .sheet .grab{grid-column:1/-1;width:44px;height:5px;border-radius:9px;background:var(--line-2);margin:0 auto 6px}
@@ -453,7 +453,7 @@ dialog.sheet::backdrop{background:rgba(10,7,2,.74)}   /* sin desenfoque ni fundi
 @media (min-width:1080px){
   dialog.sheet{margin:0 0 0 auto;width:460px;max-width:460px;height:100dvh;max-height:100dvh;border:0;border-left:1px solid var(--line-2);border-radius:0;display:none;flex-direction:column}
   dialog.sheet[open]{display:flex;animation:sheetSide .35s var(--ease)}
-  dialog.sheet::backdrop{background:rgba(10,7,2,.45)}
+  dialog.sheet::backdrop{background:rgba(6,6,8,.45)}
   .sheet-in{flex:1;display:flex;flex-direction:column}
   .sheet .actions{margin-top:auto}
 }
