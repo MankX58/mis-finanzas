@@ -102,7 +102,12 @@ export function Sheet({ open, onClose, title, children }) {
   useEffect(() => {
     const d = ref.current
     if (!d) return
-    if (open && !d.open) { d.showModal(); d.querySelector('[data-af]')?.focus() }   // autoFocus de React corre antes de abrir el <dialog>
+    if (open && !d.open) {
+      d.showModal()
+      // Con mouse el cursor va directo al monto. En pantallas táctiles no: abriría el teclado sin pedirlo; se escribe al tocar.
+      if (hasMouse()) d.querySelector('[data-af]')?.focus()
+      else if (document.activeElement?.matches('input, textarea')) document.activeElement.blur()
+    }
     if (!open && d.open) { d.close(); d.style.transform = '' }
   }, [open])
 
@@ -157,6 +162,9 @@ export function Sheet({ open, onClose, title, children }) {
 }
 
 /** Campo de monto: guarda solo dígitos, muestra miles con puntos (es-CO). */
+/** Hay mouse o trackpad (PC). En el celular no se enfoca ningún campo por sí solo, para que no salte el teclado. */
+export const hasMouse = () => matchMedia('(pointer: fine)').matches
+
 export function MoneyInput({ value, onChange, autoFocus, id }) {
   const shown = value === '' ? '' : Number(value).toLocaleString('es-CO')
   return (

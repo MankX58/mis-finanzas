@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowDownRight, ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Download, EyeOff, FileJson, FileSpreadsheet, Info, LogOut, Plus, Tags, Trash2, Wallet } from 'lucide-react'
 import MonthHead from '../components/MonthHead'
-import { Avatar, Empty, Seg } from '../components/ui'
+import { Avatar, Empty, Seg, hasMouse } from '../components/ui'
 import { fmt, fmtSigned, monthName, thisMonth, dayShort, ld, sv, totalOf } from '../finance'
 import OtherApps from '../components/OtherApps'
 
@@ -172,7 +172,7 @@ function AccountSec({ user, hidden, out, setOut, signOut, onDeleteAccount }) {
         ) : (
           <form onSubmit={e => { e.preventDefault(); if (del.text.trim().toUpperCase() === 'BORRAR') remove() }}>
             <label className="field"><span className="lbl">Para confirmar, escribe BORRAR</span>
-              <input className="input" value={del.text} onChange={e => setDel(d => ({ ...d, text: e.target.value }))} autoComplete="off" autoCapitalize="characters" autoFocus /></label>
+              <input className="input" value={del.text} onChange={e => setDel(d => ({ ...d, text: e.target.value }))} autoComplete="off" autoCapitalize="characters" autoFocus={hasMouse()} /></label>
             {del.err && <p className="err" role="alert">{del.err}</p>}
             <div className="set-actions">
               <button type="button" className="btn btn-ghost" onClick={() => setDel(null)} disabled={del.busy}>Cancelar</button>
