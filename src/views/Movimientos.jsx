@@ -1,9 +1,9 @@
 import { startTransition, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Search, ReceiptText, Target, Check, ChevronDown, ArrowUpDown, X, Wallet, Download } from 'lucide-react'
+import { Search, ReceiptText, Target, Check, ChevronDown, ArrowUpDown, ArrowUpRight, ArrowDownRight, Layers, CalendarDays, CalendarSearch, CalendarArrowDown, CalendarArrowUp, ArrowDownWideNarrow, ArrowUpNarrowWide, X, Wallet, Download } from 'lucide-react'
 import MonthHead, { MonthSwitch } from '../components/MonthHead'
 import TxRow, { TransferRow } from '../components/TxRow'
 import OwedPanel from '../components/Owed'
-import { Empty, Sheet, Tabs } from '../components/ui'
+import { Empty, Sheet, Tabs, hasMouse } from '../components/ui'
 import { ExportSheet } from '../components/Sheets'
 import { CARD_CAT, fmt, fmtSigned, dayLabel, monthTitle, thisMonth, shiftMonth, owedBy, ld, sv, totalOf } from '../finance'
 
@@ -58,6 +58,7 @@ function Lista({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, 
     const place = () => {
       const a = pick.anchor.getBoundingClientRect()
       m.style.top = a.bottom + 6 + 'px'
+      m.style.maxHeight = Math.max(200, Math.min(520, innerHeight - a.bottom - 18)) + 'px'   // nunca se sale por abajo
       m.style.left = Math.max(8, Math.min(a.left, innerWidth - m.offsetWidth - 8)) + 'px'
     }
     place()
@@ -146,6 +147,19 @@ function Lista({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, 
     { id: 'type', on: !!type, label: type === 'income' ? 'Ingresos' : type === 'expense' ? 'Gastos' : 'Tipo' },
     { id: 'cat', on: !!cat, label: cat ? catName || 'Categoría' : 'Categoría', dot: catObj?.color },
   ]
+  // Lo que hay detrás de cada opción (cuántos movimientos y cuánto suman), con los demás filtros puestos.
+  const stats = useMemo(() => {
+    if (!pick) return null
+    const k = pick.id, s0 = q.trim().toLowerCase(), out = {}
+    const add = (key, t) => { const o = (out[key] ||= { n: 0, sum: 0 }); o.n++; o.sum += t.amount }
+    for (const t of tx) {
+      if ((k !== 'period' && month && !t.date.startsWith(month)) || (k !== 'type' && type && t.type !== type) || (k !== 'cat' && cat && t.category !== cat) || !inAcc(t)) continue
+      if (s0 && !(t.note || '').toLowerCase().includes(s0) && !(t.who || '').toLowerCase().includes(s0) && !getCat(t.type, t.category).name.toLowerCase().includes(s0)) continue
+      add('', t)
+      add(k === 'type' ? t.type : k === 'cat' ? t.category : k === 'period' ? t.date.slice(0, 7) : '-', t)
+    }
+    return out
+  }, [pick, tx, q, month, type, cat, acc]) // eslint-disable-line react-hooks/exhaustive-deps
   const openSearch = () => { setSearching(true); requestAnimationFrame(() => document.getElementById('search')?.focus()) }
   const clearAll = () => setFilters({ q: '', type: '', cat: '', month: '', acc: '' })
 
@@ -226,11 +240,11 @@ function Lista({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, 
 
       {pick?.wide && (
         <div ref={menuRef} popover="auto" className="fmenu">
-          <Picker pick={pick.id} type={type} cat={cat} month={month} sort={sort} setSort={setSort} options={options} set={set} close={() => setPick(null)} />
+          <Picker pick={pick.id} stats={stats} type={type} cat={cat} month={month} sort={sort} setSort={setSort} options={options} set={set} close={() => setPick(null)} />
         </div>
       )}
       <Sheet open={!!pick && !pick.wide} onClose={() => setPick(null)} title={PICK_TITLE[pick?.id]}>
-        <Picker pick={pick?.id} type={type} cat={cat} month={month} sort={sort} setSort={setSort} options={options} set={set} close={() => setPick(null)} />
+        <Picker pick={pick?.id} stats={stats} type={type} cat={cat} month={month} sort={sort} setSort={setSort} options={options} set={set} close={() => setPick(null)} />
       </Sheet>
       <ExportSheet open={exporting} onClose={() => setExporting(false)} tx={tx} transfers={transfers} cardTx={cardTx} accounts={accounts} getCat={getCat} />
     </>
@@ -239,29 +253,74 @@ function Lista({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, 
 
 const PICK_TITLE = { period: 'Periodo', type: 'Tipo', cat: 'Categoría', sort: 'Ordenar por' }
 
-/** La lista de un filtro: una sola elección con ✓; al elegir se aplica y se cierra (salvo «Elegir un mes»). */
-function Picker({ pick, type, cat, month, sort, setSort, options, set, close }) {
+const SORT_INFO = {
+  fecha: [CalendarArrowDown, 'Lo último que anotaste, arriba'], antiguos: [CalendarArrowUp, 'Desde lo primero que anotaste'],
+  monto: [ArrowDownWideNarrow, 'Los más grandes primero'], menor: [ArrowUpNarrowWide, 'Los más pequeños primero'],
+}
+const fold = w => (w || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+const count = o => (o?.n ? `${o.n} movimiento${o.n !== 1 ? 's' : ''}` : 'Sin movimientos')
+
+/** La lista de un filtro: cada opción dice qué hay detrás (movimientos y monto). Una sola elección con ✓; al elegir
+ *  se aplica y se cierra (salvo «Elegir un mes»). Las categorías van de la que más pesa a la que menos, con buscador. */
+function Picker({ pick, stats, type, cat, month, sort, setSort, options, set, close }) {
   const now = thisMonth(), prev = shiftMonth(now, -1)
   const [other, setOther] = useState(() => !!month && month !== now && month !== prev)
+  const [qc, setQc] = useState('')
+  if (!pick || !stats) return null
   const period = !month ? 'todo' : other ? 'otro' : month === now ? 'este' : month === prev ? 'pasado' : 'otro'
   const choose = (apply, keep) => { apply(); if (!keep) close() }
-  const [items, value, onPick] = {
-    period: [[['todo', 'Todo el tiempo'], ['este', 'Este mes'], ['pasado', 'Mes pasado'], ['otro', 'Elegir un mes']], period,
-      v => choose(() => { setOther(v === 'otro'); set({ month: v === 'todo' ? '' : v === 'este' ? now : v === 'pasado' ? prev : month || shiftMonth(now, -2) }) }, v === 'otro')],
-    type: [[['', 'Todo'], ['income', 'Ingresos'], ['expense', 'Gastos']], type, v => choose(() => set({ type: v, cat: '' }))],
-    cat: [[['', 'Todas'], ...options.map(c => [c.id, c.name, c.color])], cat, v => choose(() => set({ cat: v }))],
-    sort: [SORTS, sort, v => choose(() => setSort(v))],
-  }[pick]
+  const st = k => stats[k]
+  let items, value, onPick
+  if (pick === 'period') {
+    value = period
+    onPick = v => choose(() => { setOther(v === 'otro'); set({ month: v === 'todo' ? '' : v === 'este' ? now : v === 'pasado' ? prev : month || shiftMonth(now, -2) }) }, v === 'otro')
+    items = [
+      { v: 'todo', l: 'Todo el tiempo', sub: count(st('')), Icon: Layers },
+      { v: 'este', l: 'Este mes', sub: `${monthTitle(now)} · ${count(st(now))}`, Icon: CalendarDays },
+      { v: 'pasado', l: 'Mes pasado', sub: `${monthTitle(prev)} · ${count(st(prev))}`, Icon: CalendarDays },
+      { v: 'otro', l: 'Elegir un mes', sub: period === 'otro' ? `${monthTitle(month)} · ${count(st(month))}` : 'Cualquier mes anterior', Icon: CalendarSearch },
+    ]
+  } else if (pick === 'type') {
+    value = type
+    onPick = v => choose(() => set({ type: v, cat: '' }))
+    items = [
+      { v: '', l: 'Todo', sub: count(st('')), Icon: Layers },
+      { v: 'income', l: 'Ingresos', sub: count(st('income')), amt: st('income') && '+' + fmt(st('income').sum), Icon: ArrowUpRight, cls: 'is-in' },
+      { v: 'expense', l: 'Gastos', sub: count(st('expense')), amt: st('expense') && '−' + fmt(st('expense').sum), Icon: ArrowDownRight, cls: 'is-out' },
+    ]
+  } else if (pick === 'cat') {
+    value = cat
+    onPick = v => choose(() => set({ cat: v }))
+    const f = fold(qc)
+    items = [
+      ...(f ? [] : [{ v: '', l: 'Todas', sub: count(st('')), Icon: Layers }]),
+      ...options.filter(c => !f || fold(c.name).includes(f))
+        .map(c => ({ v: c.id, l: c.name, sub: count(st(c.id)), amt: st(c.id) && fmt(st(c.id).sum), color: c.color, n: st(c.id)?.sum || 0 }))
+        .sort((a, b) => b.n - a.n || a.l.localeCompare(b.l)),
+    ]
+  } else {
+    value = sort
+    onPick = v => choose(() => setSort(v))
+    items = SORTS.map(([v, l]) => ({ v, l, sub: SORT_INFO[v][1], Icon: SORT_INFO[v][0] }))
+  }
   return (
-    <div className="filters">
+    <div className={`filters picker is-${pick}`}>
+      {pick === 'cat' && options.length > 8 && (
+        <label className="search picker-search">
+          <Search aria-hidden="true" />
+          <input className="input" type="search" placeholder="Buscar categoría" value={qc} onChange={e => setQc(e.target.value)} autoFocus={hasMouse()} aria-label="Buscar categoría" />
+        </label>
+      )}
       <ul className="set-rows" role="radiogroup" aria-label={PICK_TITLE[pick]}>
-        {items.map(([v, l, color]) => (
-          <li key={v}><button type="button" className="set-row" role="radio" aria-checked={value === v} onClick={() => onPick(v)}>
-            {color && <i className="dot" style={{ background: color }} aria-hidden="true" />}
-            <span className="set-row-txt"><b>{l}</b></span>
-            {value === v && <Check className="set-check" aria-hidden="true" />}
+        {items.map(({ v, l, sub, amt, Icon, color, cls }) => (
+          <li key={v}><button type="button" className="set-row opt" role="radio" aria-checked={value === v} onClick={() => onPick(v)}>
+            <span className={`opt-ico ${cls || ''}`} style={color ? { '--c': color } : undefined} aria-hidden="true">{Icon ? <Icon /> : <i />}</span>
+            <span className="set-row-txt"><b>{l}</b>{sub && <small>{sub}</small>}</span>
+            {amt && <span className="num opt-amt">{amt}</span>}
+            <Check className={`set-check ${value === v ? '' : 'off'}`} aria-hidden="true" />
           </button></li>
         ))}
+        {!items.length && <li className="opt-none">Ninguna categoría se llama así.</li>}
       </ul>
       {pick === 'period' && period === 'otro' && <>
         <MonthSwitch month={month} setMonth={m => set({ month: m })} />
