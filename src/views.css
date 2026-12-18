@@ -545,31 +545,32 @@
 .set-check{flex:none;width:20px;height:20px;color:var(--brass)}
 .set-row[aria-checked=true] b{color:var(--text)}
 .filters .monthsw{justify-self:start}
-/* Filtros a la vista: cada uno muestra su valor y abre su lista. En el celular la búsqueda se abre con la lupa. */
+/* Filtros a la vista: cada uno muestra su valor y abre su lista. En el celular van debajo del buscador. */
 .fchips{display:flex;gap:8px;flex-wrap:wrap}
 .fchip{gap:6px;padding:0 12px 0 14px}
 .fchip .fchip-v{width:16px;height:16px;opacity:.7;margin-left:-1px}
-.fchip.is-icon,.search-open{padding:0;width:44px;justify-content:center}
-.search-open,.search-close{display:none}
+.fchip.is-icon{padding:0;width:44px;justify-content:center}
 @media (max-width:639px){
-  .toolbar{flex-wrap:nowrap}
-  .toolbar .search{display:none}
-  .fchips{flex:1;min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
-  .fchips::-webkit-scrollbar{display:none}
-  .search-open{display:inline-flex}
-  .toolbar.searching .search{display:block}
-  .toolbar.searching .search-close{display:grid}
-  .toolbar.searching .fchips{display:none}
+  /* celular: buscador y ordenar arriba; debajo los tres filtros del mismo ancho, enteros y sin deslizar */
+  .toolbar{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px 6px}
+  .toolbar .search{grid-column:1/6;grid-row:1}
+  .fchips{display:contents}
+  .fchip{min-width:0;justify-content:center;padding:0 6px;gap:4px;border-radius:12px;grid-column:span 2}
+  .fchips>.fchip:first-child{grid-column:6;grid-row:1;padding:0;width:auto}
+  .fchips>.fchip:first-child .fchip-l,.fchips>.fchip:first-child .fchip-v{display:none}
+  .fchip-l{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .fchip .fchip-v{flex:none;width:14px;height:14px}
+  .fchip .dot{flex:none}
 }
 /* Menú desplegable de un filtro (PC y tablet) */
-.fmenu{position:fixed;inset:auto;margin:0;width:340px;max-width:calc(100vw - 16px);max-height:min(70vh,520px);overflow:auto;overscroll-behavior:contain;padding:6px;
+.fmenu{position:fixed;inset:auto;margin:0;width:320px;max-width:calc(100vw - 16px);max-height:min(70vh,520px);overflow:auto;overscroll-behavior:contain;padding:6px;
   background:var(--ink-1);color:var(--text);border:1px solid var(--line-2);border-radius:14px;box-shadow:0 14px 40px rgba(0,0,0,.45)}
 .fmenu:popover-open{animation:fmenuIn .16s var(--ease)}
 @keyframes fmenuIn{from{opacity:0;transform:translateY(-4px)}}
 .fmenu .filters{gap:6px;margin:0}
 .fmenu .set-rows{border:0;background:none;border-radius:0}
 .fmenu .set-rows>li+li{border-top:0}
-.fmenu .set-row{min-height:52px;padding:7px 10px;border-radius:10px;gap:12px}
+.fmenu .set-row{min-height:46px;padding:6px 10px;border-radius:9px;gap:11px}
 .fmenu .set-row-txt b{font-weight:500;font-size:.95rem}
 .fmenu .set-row[aria-checked=true] b{font-weight:600}
 .fmenu .set-check{width:18px;height:18px}
@@ -590,3 +591,9 @@
 .picker-search{flex:none}
 .fmenu .picker-search{position:sticky;top:-6px;z-index:1;margin:-6px -6px 2px;padding:6px;background:var(--ink-1)}
 .fmenu .picker-search .input{min-height:42px}
+.fmenu .opt .opt-ico{width:28px;height:28px;border-radius:8px}
+.fmenu .opt .opt-ico svg{width:16px;height:16px}
+.fmenu .opt .opt-ico i{width:10px;height:10px}
+.fmenu .set-row-txt small{font-size:.8rem}
+.fmenu .set-row:focus-visible{outline:2px solid var(--brass);outline-offset:-2px}
+.fmenu:focus,.fmenu:focus-visible{outline:none}   /* el menú no lleva anillo; lo lleva la opción con foco */

@@ -5,7 +5,7 @@ import TxRow, { TransferRow } from '../components/TxRow'
 import OwedPanel from '../components/Owed'
 import { Empty, Sheet, Tabs, hasMouse } from '../components/ui'
 import { ExportSheet } from '../components/Sheets'
-import { CARD_CAT, fmt, fmtSigned, dayLabel, monthTitle, thisMonth, shiftMonth, owedBy, ld, sv, totalOf } from '../finance'
+import { CARD_CAT, fmt, fmtSigned, dayLabel, monthTitle, monthName, thisMonth, shiftMonth, owedBy, ld, sv, totalOf } from '../finance'
 
 const PAGE = 40, ANIM = 12
 const SORTS = [['fecha', 'Más recientes'], ['antiguos', 'Más antiguos'], ['monto', 'Monto mayor'], ['menor', 'Monto menor']]
@@ -62,14 +62,28 @@ function Lista({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, 
       m.style.left = Math.max(8, Math.min(a.left, innerWidth - m.offsetWidth - 8)) + 'px'
     }
     place()
-    const onToggle = e => { if (e.newState === 'closed') { closedAt.current = { id: pick.id, t: Date.now() }; setPick(null) } }
+    // Con teclado, como cualquier menú: entra en la opción marcada, ↑ ↓ Inicio Fin se mueven, Enter elige, Esc cierra
+    if (!m.querySelector('input')) m.querySelector('[aria-checked=true]')?.focus()
+    const onKey = e => {
+      const opts = [...m.querySelectorAll('[role=radio]')], i = opts.indexOf(document.activeElement)
+      const to = { ArrowDown: i + 1, ArrowUp: i < 0 ? opts.length - 1 : i - 1, Home: 0, End: opts.length - 1 }[e.key]
+      if (to === undefined || !opts.length) return
+      e.preventDefault()
+      opts[(to + opts.length) % opts.length].focus()
+    }
+    const onToggle = e => {
+      if (e.newState !== 'closed') return
+      closedAt.current = { id: pick.id, t: Date.now() }
+      if (m.contains(document.activeElement) || document.activeElement === document.body) pick.anchor.focus()   // el foco vuelve a su botón
+      setPick(null)
+    }
+    m.addEventListener('keydown', onKey)
     const shut = () => m.matches(':popover-open') && m.hidePopover()
     m.addEventListener('toggle', onToggle)
     addEventListener('resize', shut)
     addEventListener('scroll', place, { passive: true })
-    return () => { m.removeEventListener('toggle', onToggle); removeEventListener('resize', shut); removeEventListener('scroll', place) }
+    return () => { m.removeEventListener('keydown', onKey); m.removeEventListener('toggle', onToggle); removeEventListener('resize', shut); removeEventListener('scroll', place) }
   }, [pick])
-  const [searching, setSearching] = useState(false) // en el celular la búsqueda se abre con la lupa
   const [exporting, setExporting] = useState(false)
   // Orden: por fecha (agrupado por día) o del monto mayor al menor (una sola lista). Se recuerda en este dispositivo.
   const [sort, setSortState] = useState(() => ld('mf_mov_sort', 'fecha'))
@@ -143,7 +157,7 @@ function Lista({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, 
   const catObj = cat && options.find(c => c.id === cat)
   const FILTERS = [
     { id: 'sort', on: sort !== 'fecha', label: sort !== 'fecha' ? SORTS.find(x => x[0] === sort)?.[1] : '', Icon: ArrowUpDown, aria: 'Ordenar' },
-    { id: 'period', on: !!month, label: !month ? 'Periodo' : month === now ? 'Este mes' : month === prev ? 'Mes pasado' : monthTitle(month) },
+    { id: 'period', on: !!month, label: !month ? 'Periodo' : month === now ? 'Este mes' : month === prev ? 'Mes pasado' : `${monthName(month).slice(0, 3)} ${month.slice(0, 4)}` },
     { id: 'type', on: !!type, label: type === 'income' ? 'Ingresos' : type === 'expense' ? 'Gastos' : 'Tipo' },
     { id: 'cat', on: !!cat, label: cat ? catName || 'Categoría' : 'Categoría', dot: catObj?.color },
   ]
@@ -160,7 +174,6 @@ function Lista({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, 
     }
     return out
   }, [pick, tx, q, month, type, cat, acc]) // eslint-disable-line react-hooks/exhaustive-deps
-  const openSearch = () => { setSearching(true); requestAnimationFrame(() => document.getElementById('search')?.focus()) }
   const clearAll = () => setFilters({ q: '', type: '', cat: '', month: '', acc: '' })
 
   return (
@@ -184,17 +197,15 @@ function Lista({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, 
         </div>
       )}
 
-      <div className={`toolbar rise ${searching || q ? 'searching' : ''}`} style={{ '--i': 1 }}>
+      <div className="toolbar rise" style={{ '--i': 1 }}>
         <label className="search">
           <Search aria-hidden="true" />
           <input id="search" className="input" type="search" placeholder="Buscar" title="Busca por nota, categoría o persona" value={q} onChange={e => set({ q: e.target.value })} aria-label="Buscar movimientos" aria-keyshortcuts="/" />
         </label>
-        <button type="button" className="icon-btn search-close" onClick={() => { set({ q: '' }); setSearching(false) }} aria-label="Cerrar la búsqueda"><X aria-hidden="true" /></button>
         <div className="fchips" role="group" aria-label="Filtros">
-          <button type="button" className="chip search-open" onClick={openSearch} aria-label="Buscar"><Search aria-hidden="true" /></button>
           {FILTERS.map(({ id, on, label, dot, Icon, aria }) => (
             <button key={id} type="button" className={`chip fchip ${label ? '' : 'is-icon'}`} aria-pressed={on} aria-haspopup="dialog" onClick={e => openPick(id, e.currentTarget)} aria-label={label ? undefined : aria} title={aria}>
-              {Icon && <Icon aria-hidden="true" />}{dot && <i className="dot" style={{ background: dot }} aria-hidden="true" />}{label}{label && <ChevronDown className="fchip-v" aria-hidden="true" />}
+              {Icon && <Icon aria-hidden="true" />}{dot && <i className="dot" style={{ background: dot }} aria-hidden="true" />}{label && <span className="fchip-l">{label}</span>}{label && <ChevronDown className="fchip-v" aria-hidden="true" />}
             </button>
           ))}
         </div>
@@ -240,7 +251,7 @@ function Lista({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, 
 
       {pick?.wide && (
         <div ref={menuRef} popover="auto" className="fmenu">
-          <Picker pick={pick.id} stats={stats} type={type} cat={cat} month={month} sort={sort} setSort={setSort} options={options} set={set} close={() => setPick(null)} />
+          <Picker pick={pick.id} stats={stats} type={type} cat={cat} month={month} sort={sort} setSort={setSort} options={options} set={set} close={() => { pick.anchor.focus(); setPick(null) }} />
         </div>
       )}
       <Sheet open={!!pick && !pick.wide} onClose={() => setPick(null)} title={PICK_TITLE[pick?.id]}>
