@@ -1,19 +1,19 @@
 import { startTransition, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { Search, ReceiptText, Target, ArrowUpDown, ArrowUpRight, ArrowDownRight, Layers, CalendarDays, CalendarSearch, CalendarArrowDown, CalendarArrowUp, ArrowDownWideNarrow, ArrowUpNarrowWide, X, Wallet, Download } from 'lucide-react'
+import { Search, ReceiptText, Target, ArrowUpDown, ArrowUpRight, ArrowDownRight, Layers, CalendarDays, CalendarSearch, CalendarArrowDown, CalendarArrowUp, ArrowDownWideNarrow, ArrowUpNarrowWide, X, Wallet, Download, ChevronRight } from 'lucide-react'
 import MonthHead, { MonthSwitch } from '../components/MonthHead'
 import TxRow, { TransferRow } from '../components/TxRow'
 import OwedPanel from '../components/Owed'
 import { Empty, Tabs } from '../components/ui'
 import { FilterChips, OptionList } from '../components/FilterMenu'
 import { ExportSheet } from '../components/Sheets'
-import { CARD_CAT, fmt, fmtSigned, dayLabel, monthName, thisMonth, shiftMonth, owedBy, ld, sv, totalOf } from '../finance'
+import { CARD_CAT, fmt, fmtSigned, dayLabel, monthName, thisMonth, shiftMonth, owedBy, ld, sv, totalOf, monthTotals } from '../finance'
 
 const PAGE = 40, ANIM = 12
 const SORTS = [['fecha', 'Más recientes'], ['antiguos', 'Más antiguos'], ['monto', 'Monto mayor'], ['menor', 'Monto menor']]
 const BY_AMOUNT = { monto: 'Del monto mayor al menor', menor: 'Del monto menor al mayor' }
 
 /** Dos pestañas: la lista de siempre y quién te debe por gastos que pagaste tú. Sin gastos por otros, solo la lista. */
-export default function Movimientos({ people = [], card, onSettleAllOwed, onEditOwed, goTo, ...props }) {
+export default function Movimientos({ people = [], card, budgets = [], onSettleAllOwed, onEditOwed, goTo, ...props }) {
   const [tab, setTab] = useState('lista')
   const shown = useDeferredValue(tab)                  // la píldora se mueve ya; la vista nueva se dibuja en pedacitos
   const [owedView, setOwedView] = useState('tx')       // aquí siempre se entra por los gastos normales
@@ -21,10 +21,7 @@ export default function Movimientos({ people = [], card, onSettleAllOwed, onEdit
   const owing = loans.filter(p => p.pending > 0).length
   return (
     <div className="view">
-      {/* En el celular Presupuesto no tiene lugar en la barra de abajo: se abre desde aquí como una pantalla dentro de Movimientos */}
-      <MonthHead title="Movimientos" sub="Todo lo que entra y sale, día por día.">
-        <button className="btn btn-ghost btn-sm narrow-only head-link" onClick={() => goTo('presupuesto')}><Target aria-hidden="true" />Presupuesto</button>
-      </MonthHead>
+      <MonthHead title="Movimientos" sub="Todo lo que entra y sale, día por día." />
       {loans.length > 0 && (
         <div className="rise">
           <Tabs label="Secciones de movimientos" value={tab} onChange={setTab} options={[
@@ -38,8 +35,43 @@ export default function Movimientos({ people = [], card, onSettleAllOwed, onEdit
           <OwedPanel people={people} view={owedView} onView={setOwedView} limit={Infinity} card={card} accounts={props.accounts} getCat={props.getCat}
             onToggle={props.onSettle} onSettleAll={onSettleAllOwed} onEdit={onEditOwed} />
         </div>
-      ) : <Lista {...props} />}
+      ) : <>
+        {/* En el celular Presupuesto no tiene lugar en la barra de abajo: se entra desde aquí, con lo que te queda a la vista */}
+        <BudgetLink tx={props.tx} budgets={budgets} onOpen={() => goTo('presupuesto')} />
+        <Lista {...props} />
+      </>}
     </div>
+  )
+}
+
+/** Fila de Presupuesto (solo celular): cuánto te queda este mes y si alguna categoría se pasó. Toca y abre Presupuesto. */
+function BudgetLink({ tx, budgets, onOpen }) {
+  const now = thisMonth()
+  const T = useMemo(() => monthTotals(tx, now), [tx, now])
+  const limit = budgets.reduce((a, b) => a + b.amount, 0)
+  const spent = budgets.reduce((a, b) => a + (T.byCat[b.category] || 0), 0)
+  const left = limit - spent
+  const overs = budgets.filter(b => (T.byCat[b.category] || 0) > b.amount).length
+  const used = limit > 0 ? Math.min(spent / limit, 1) : 0
+  return (
+    <button type="button" className="budget-link narrow-only rise" style={{ '--i': 1 }} onClick={onOpen}>
+      <span className="budget-link-ico" aria-hidden="true"><Target /></span>
+      <span className="budget-link-txt">
+        <span className="budget-link-top">
+          <small>Presupuesto del mes</small>
+          {overs > 0 && <span className="budget-link-over">{overs} pasada{overs > 1 ? 's' : ''}</span>}
+        </span>
+        {budgets.length === 0 ? <b>Pon un límite por categoría</b>
+          : left >= 0 ? <b>Te quedan <span className="num">{fmt(left)}</span></b>
+          : <b className="neg">Te pasaste por <span className="num">{fmt(-left)}</span></b>}
+        {budgets.length > 0 && (
+          <span className="bar" aria-hidden="true">
+            <b style={{ width: `${used * 100}%`, background: left < 0 ? 'var(--alert)' : used >= .8 ? 'var(--warn)' : 'var(--brass)' }} />
+          </span>
+        )}
+      </span>
+      <ChevronRight className="budget-link-go" aria-hidden="true" />
+    </button>
   )
 }
 

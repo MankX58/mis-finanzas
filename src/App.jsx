@@ -338,7 +338,7 @@ export default function App({ user, initial, onChange, onSignOut, onDeleteAccoun
           goTo={goTo} onSetupCard={() => setCardSheet(true)} onEdit={id => setTxSheet({ id })} onDelete={deleteTx} onAdd={register} />}
         {tab === 'movimientos' && <Movimientos goTo={goTo} tx={tx} transfers={transfers} cardTx={cardTx} accounts={accounts} balances={balances} cats={cats} getCat={getCat} filters={filters} setFilters={setFilters}
           onEditTransfer={id => setTxSheet({ transferId: id })} onNewAccount={() => setAccSheet({ account: null })}
-          people={people} card={card} onSettleAllOwed={settleAllOwed} onEditOwed={editOwed}
+          people={people} card={card} budgets={budgets} onSettleAllOwed={settleAllOwed} onEditOwed={editOwed}
           onEdit={id => setTxSheet({ id })} onDelete={deleteTx} onSettle={toggleOwed} onAdd={register} />}
         {tab === 'tarjeta' && <Tarjeta tx={tx} onEditPayment={id => setTxSheet({ id })} card={card} cardTx={cardTx} cardPaid={cardPaid} owedArchived={owedArchived} onArchiveCut={archiveCut} onAutoArchived={autoArchived} getCat={getCat}
           onSetup={() => setCardSheet(true)} onAdd={() => setCardTxSheet({ id: null })} onEdit={id => setCardTxSheet({ id })} onDelete={deleteCardTx}

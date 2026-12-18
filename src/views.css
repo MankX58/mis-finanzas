@@ -539,7 +539,6 @@
 .set-shell{display:grid;grid-template-columns:19.5rem minmax(0,1fr);gap:28px;align-items:start;max-width:1040px}
 .set-shell .set-nav{position:sticky;top:24px;gap:18px}
 .set-shell .set-row,.set-shell .set-profile{min-height:52px}
-@media (max-width:639px){.pagehead:has(>.head-link){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;column-gap:12px}.pagehead:has(>.head-link) .spacer{display:none}.pagehead:has(>.head-link) p{display:none}.head-link{margin-top:2px}}
 
 /* Filtros: el tipo arriba y filas con su valor; cada fila abre una lista de una sola elección */
 .filters{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-bottom:8px}
@@ -624,3 +623,16 @@
   .ccard-foot b{white-space:nowrap}
   .acccard{min-width:136px}   /* asoma la siguiente cuenta: se nota que hay más */
 }
+/* Entrada a Presupuesto en Movimientos (celular): una fila con lo que te queda, como las demás tarjetas de la app */
+.budget-link{width:100%;display:flex;align-items:center;gap:12px;min-height:64px;margin-bottom:12px;padding:12px 14px;border-radius:14px;background:var(--ink-1);border:1px solid var(--line);text-align:left;transition:border-color .2s,background .2s}
+.budget-link:hover{border-color:var(--line-2)}
+.budget-link:active{background:var(--ink-2)}
+.budget-link-ico{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--brass) 14%,transparent);color:var(--brass)}
+.budget-link-ico svg{width:18px;height:18px}
+.budget-link-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.budget-link-top{display:flex;align-items:center;gap:8px}
+.budget-link-txt small{font-size:.8125rem;color:var(--text-2);white-space:nowrap}
+.budget-link-txt b{font-weight:600;font-size:.98rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.budget-link-txt .bar{height:5px;margin-top:4px}
+.budget-link-over{flex:none;font-size:.75rem;font-weight:650;color:var(--alert);padding:1px 8px;border-radius:99px;background:color-mix(in srgb,var(--alert) 14%,transparent)}
+.budget-link-go{flex:none;width:18px;height:18px;color:var(--muted)}
