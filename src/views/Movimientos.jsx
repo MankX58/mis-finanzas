@@ -5,7 +5,7 @@ import TxRow, { TransferRow } from '../components/TxRow'
 import OwedPanel from '../components/Owed'
 import { Empty, Seg, Sheet, Tabs } from '../components/ui'
 import { ExportSheet } from '../components/Sheets'
-import { CARD_CAT, fmt, fmtSigned, dayLabel, monthTitle, thisMonth, owedBy, ld, sv, totalOf } from '../finance'
+import { CARD_CAT, fmt, fmtSigned, dayLabel, monthTitle, thisMonth, shiftMonth, owedBy, ld, sv, totalOf } from '../finance'
 
 const PAGE = 40, ANIM = 12
 
@@ -114,14 +114,13 @@ function Lista({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, 
     type && { label: type === 'income' ? 'Ingresos' : 'Gastos', clear: { type: '', cat: '' } },
     month && { label: monthTitle(month), clear: { month: '' } },
     cat && { label: catName || 'Categoría', clear: { cat: '' } },
-    acc && hasAcc && { label: acc === 'none' ? 'Sin cuenta' : accOf(acc)?.name || 'Cuenta', clear: { acc: '' } },
   ].filter(Boolean)
   const clearAll = () => setFilters({ q: '', type: '', cat: '', month: '', acc: '' })
 
   return (
     <>
       {hasAcc && (
-        <div className="accstrip wide-only rise" style={{ '--i': 1 }} role="group" aria-label="Filtrar por cuenta">
+        <div className="accstrip rise" style={{ '--i': 1 }} role="group" aria-label="Filtrar por cuenta">
           <button className="acccard" aria-pressed={!acc} onClick={() => set({ acc: '' })}>
             <span className="acccard-h"><Wallet aria-hidden="true" />Todas</span><b className="num">{fmtSigned(total)}</b>
           </button>
@@ -163,7 +162,7 @@ function Lista({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, 
       )}
 
       {filtered && <div className="resultbar rise" style={{ '--i': 3 }}>
-        <span>{list.length} movimiento{list.length !== 1 ? 's' : ''}</span>
+        <span>{list.length} movimiento{list.length !== 1 ? 's' : ''}{acc && hasAcc ? ` · ${acc === 'none' ? 'sin cuenta' : accOf(acc)?.name}` : ''}</span>
         <span className="spacer" />
         {inc > 0 && <span className="num pos">+{fmt(inc)}</span>}
         {exp > 0 && <span className="num out">−{fmt(exp)}</span>}
@@ -197,47 +196,53 @@ function Lista({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, 
       )}
       {left > 0 && <button ref={moreRef} className="btn btn-ghost list-more" onClick={more}>Ver más movimientos ({left})</button>}
 
-      <Sheet open={sheet} onClose={() => setSheet(false)} title="Filtrar movimientos">
-        <div className="field"><span className="lbl">¿Qué quieres ver?</span>
-          <Seg full label="Tipo" value={type} onChange={v => set({ type: v, cat: '' })}
-            options={[{ value: '', label: 'Todo' }, { value: 'income', label: 'Ingresos', cls: 'inc', Icon: ArrowUpRight }, { value: 'expense', label: 'Gastos', cls: 'exp', Icon: ArrowDownRight }]} />
-        </div>
-        <div className="field"><span className="lbl">Orden</span>
-          <Seg full label="Orden" value={sort} onChange={setSort} options={[{ value: 'fecha', label: 'Más recientes' }, { value: 'monto', label: 'Monto mayor' }]} />
-        </div>
-        <div className="field"><span className="lbl">¿De cuándo?</span>
-
-          <Seg full label="Periodo" value={month ? 'mes' : 'todo'} onChange={v => set({ month: v === 'mes' ? (month || thisMonth()) : '' })}
-            options={[{ value: 'todo', label: 'Todo el tiempo' }, { value: 'mes', label: 'Un mes' }]} />
-          {month && <MonthSwitch month={month} setMonth={m => set({ month: m })} />}
-        </div>
-        {hasAcc && <div className="field"><span className="lbl">Cuenta</span>
-          <div className="catpick" role="group" aria-label="Cuenta">
-            <button type="button" className="chip" aria-pressed={!acc} onClick={() => set({ acc: '' })}>Todas</button>
-            {accounts.map(a => (
-              <button key={a.id} type="button" className="chip" aria-pressed={acc === a.id} onClick={() => set({ acc: acc === a.id ? '' : a.id })}>
-                <i className="dot" style={{ background: a.color }} aria-hidden="true" />{a.name}
-              </button>
-            ))}
-            {balances[''] !== 0 && <button type="button" className="chip" aria-pressed={acc === 'none'} onClick={() => set({ acc: acc === 'none' ? '' : 'none' })}>Sin cuenta</button>}
-          </div>
-        </div>}
-        <div className="field"><span className="lbl">Categoría</span>
-          <div className="catpick" role="group" aria-label="Categoría">
-            <button type="button" className="chip" aria-pressed={!cat} onClick={() => set({ cat: '' })}>Todas</button>
-            {options.map(c => (
-              <button key={c.id} type="button" className="chip" aria-pressed={cat === c.id} onClick={() => set({ cat: cat === c.id ? '' : c.id })}>
-                <i className="dot" style={{ background: c.color }} aria-hidden="true" />{c.name}
-              </button>
-            ))}
-          </div>
-        </div>
+      <Sheet open={sheet} onClose={() => setSheet(false)} title="Filtros">
+        <FilterBody type={type} cat={cat} month={month} sort={sort} setSort={setSort} options={options} set={set} />
         <div className="actions">
-          <button type="button" className="btn btn-ghost" onClick={() => set({ type: '', cat: '', month: '', acc: '' })} disabled={!type && !cat && !month && !acc}>Limpiar</button>
+          <button type="button" className="btn btn-ghost" onClick={() => set({ type: '', cat: '', month: '' })} disabled={!type && !cat && !month}>Limpiar</button>
           <button type="button" className="btn btn-brass" onClick={() => setSheet(false)}>Ver {list.length} movimiento{list.length !== 1 ? 's' : ''}</button>
         </div>
       </Sheet>
       <ExportSheet open={exporting} onClose={() => setExporting(false)} tx={tx} transfers={transfers} cardTx={cardTx} accounts={accounts} getCat={getCat} />
     </>
+  )
+}
+
+/** Cuerpo de «Filtros»: secciones con título, de lo más usado (tipo, periodo) a lo menos usado (orden). */
+function FilterBody({ type, cat, month, sort, setSort, options, set }) {
+  const now = thisMonth(), prev = shiftMonth(now, -1)
+  const [other, setOther] = useState(() => !!month && month !== now && month !== prev)
+  const period = !month ? 'todo' : other ? 'otro' : month === now ? 'este' : month === prev ? 'pasado' : 'otro'
+  const pickPeriod = v => {
+    setOther(v === 'otro')
+    set({ month: v === 'todo' ? '' : v === 'este' ? now : v === 'pasado' ? prev : month || shiftMonth(now, -2) })
+  }
+  const PERIODS = [['todo', 'Todo'], ['este', 'Este mes'], ['pasado', 'Mes pasado'], ['otro', 'Otro mes']]
+  return (
+    <div className="filters">
+      <section className="fsec" aria-labelledby="f-type"><h3 id="f-type">Tipo</h3>
+        <Seg full label="Tipo" value={type} onChange={v => set({ type: v, cat: '' })}
+          options={[{ value: '', label: 'Todo' }, { value: 'income', label: 'Ingresos', cls: 'inc', Icon: ArrowUpRight }, { value: 'expense', label: 'Gastos', cls: 'exp', Icon: ArrowDownRight }]} />
+      </section>
+      <section className="fsec" aria-labelledby="f-when"><h3 id="f-when">Periodo</h3>
+        <div className="catpick periods" role="group" aria-labelledby="f-when">
+          {PERIODS.map(([v, l]) => <button key={v} type="button" className="chip" aria-pressed={period === v} onClick={() => pickPeriod(v)}>{l}</button>)}
+        </div>
+        {period === 'otro' && <MonthSwitch month={month} setMonth={m => set({ month: m })} />}
+      </section>
+      <section className="fsec" aria-labelledby="f-cat"><h3 id="f-cat">Categoría</h3>
+        <div className="catpick" role="group" aria-labelledby="f-cat">
+          <button type="button" className="chip" aria-pressed={!cat} onClick={() => set({ cat: '' })}>Todas</button>
+          {options.map(c => (
+            <button key={c.id} type="button" className="chip" aria-pressed={cat === c.id} onClick={() => set({ cat: cat === c.id ? '' : c.id })}>
+              <i className="dot" style={{ background: c.color }} aria-hidden="true" />{c.name}
+            </button>
+          ))}
+        </div>
+      </section>
+      <section className="fsec" aria-labelledby="f-sort"><h3 id="f-sort">Ordenar por</h3>
+        <Seg full label="Ordenar por" value={sort} onChange={setSort} options={[{ value: 'fecha', label: 'Más recientes' }, { value: 'monto', label: 'Monto mayor' }]} />
+      </section>
+    </div>
   )
 }

@@ -537,3 +537,12 @@
 .set-shell .set-nav{position:sticky;top:24px;gap:18px}
 .set-shell .set-row,.set-shell .set-profile{min-height:52px}
 @media (max-width:639px){.pagehead:has(>.head-link){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;column-gap:12px}.pagehead:has(>.head-link) .spacer{display:none}.pagehead:has(>.head-link) p{display:none}.head-link{margin-top:2px}}
+
+/* Filtros: secciones con título y una línea entre ellas */
+.filters{display:grid}
+.fsec{display:grid;gap:12px;padding:18px 0;border-top:1px solid var(--line)}
+.fsec:first-child{border-top:0;padding-top:2px}
+.fsec h3{font-family:var(--sans);font-size:1rem;font-weight:600}
+.fsec .monthsw{justify-self:start}
+.periods{display:grid;grid-template-columns:1fr 1fr}.periods .chip{justify-content:center}
+@media (min-width:640px){.periods{grid-template-columns:repeat(4,1fr)}}
