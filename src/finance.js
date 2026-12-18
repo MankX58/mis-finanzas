@@ -1,5 +1,6 @@
 // ─── CONSTANTES ──────────────────────────────────────────────────────────────
-export const SWATCHES = ['#f28b82','#ffb74d','#fdd663','#81c995','#4dd0e1','#82b4f5','#c58af9','#f48fb1','#a5d6a7','#80cbc4','#90caf9','#ce93d8','#ff8a65','#fff176','#b0bec5']
+// Sin violetas: el violeta es solo para la plata de otras personas.
+export const SWATCHES = ['#f28b82','#ffb74d','#fdd663','#81c995','#4dd0e1','#82b4f5','#f48fb1','#a5d6a7','#80cbc4','#90caf9','#ff8a65','#fff176','#b0bec5']
 
 export const DEFAULT_CATS = {
   income:  [
@@ -10,7 +11,7 @@ export const DEFAULT_CATS = {
   expense: [
     {id:'comida',     name:'Comida',     color:'#f28b82'},
     {id:'transporte', name:'Transporte', color:'#ffb74d'},
-    {id:'ocio',       name:'Ocio',       color:'#c58af9'},
+    {id:'ocio',       name:'Ocio',       color:'#a5d6a7'},
     {id:'salud',      name:'Salud',      color:'#4dd0e1'},
     {id:'educacion',  name:'Educación',  color:'#82b4f5'},
     {id:'hogar',      name:'Hogar',      color:'#f48fb1'},
@@ -20,15 +21,32 @@ export const DEFAULT_CATS = {
 }
 
 // Colores disponibles para la tarjeta (la primera es el latón de la app).
-export const CARD_COLORS = ['#e8b04b','#5598e7','#3fb88a','#9085e9','#e66767','#d55181','#9aa3b2']
+export const CARD_COLORS = ['#e8b04b','#5598e7','#3fb88a','#e66767','#d55181','#9aa3b2']
 
-// Colores de personas: 7 primeros pasos de la paleta categórica validada (modo oscuro), en orden fijo.
-export const PEOPLE_COLORS = ['#3987e5','#d95926','#199e70','#c98500','#d55181','#9085e9','#e66767']
+// Personas: siempre en la gama violeta (la plata de otros). Se distinguen por la inicial; el tono sale del nombre,
+// así una persona no cambia de color cuando cambia el orden de la lista.
+export const PEOPLE_COLORS = ['#9085e9','#a99ef0','#b9b0f4','#8a7de6','#c4bcf6','#9d92ec']
+const personColor = key => { let h = 0; for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0; return PEOPLE_COLORS[h % PEOPLE_COLORS.length] }
+
+/** Categorías de antes con Ocio en violeta: pasan al verde claro (el violeta quedó para la plata de otros). */
+export const fixCats = cats => cats?.expense?.some(c => c.id === 'ocio' && c.color?.toLowerCase() === '#c58af9')
+  ? { ...cats, expense: cats.expense.map(c => (c.id === 'ocio' && c.color.toLowerCase() === '#c58af9' ? { ...c, color: '#a5d6a7' } : c)) }
+  : cats
+
+/** Id numérico y creciente (las listas se ordenan por id), sin choques si se crean dos en el mismo milisegundo. */
+export const uid = () => String(Date.now() * 1000 + Math.floor(Math.random() * 1000))
 
 // ─── FORMATO ─────────────────────────────────────────────────────────────────
-export const fmt = n => '$' + Math.abs(n).toLocaleString('es-CO', {maximumFractionDigits:0})
-export const fmtSigned = n => (n < 0 ? '−' : '') + fmt(n)
+// Modo discreto: todas las cifras de la app pasan por aquí, así que ocultarlas aquí las oculta en todas partes.
+let hidden = false
+export const setHidden = v => { hidden = !!v }
+export const isHidden = () => hidden
+export const MASK = '$ •••••'
+export const fmt = n => hidden ? MASK : '$' + Math.abs(n).toLocaleString('es-CO', {maximumFractionDigits:0})
+export const fmtSigned = n => (n < 0 && !hidden ? '−' : '') + fmt(n)
+
 export const fmtShort = n => {
+  if (hidden) return '•••'
   const a = Math.abs(n)
   if (a >= 1e6) return '$' + (a / 1e6).toFixed(a >= 1e7 ? 0 : 1).replace('.', ',') + ' M'
   if (a >= 1e3) return '$' + Math.round(a / 1e3) + ' mil'
@@ -161,7 +179,7 @@ export function groupCycles(cardTx, cutDay) {
   return map
 }
 
-/** Personas con saldo: color estable por orden de aparición, lista ordenada por pendiente. */
+/** Personas con saldo: color estable (sale del nombre), lista ordenada por pendiente. */
 export function peopleSummary(cardTx) {
   const map = {}
   for (const t of [...cardTx].sort((a, b) => Number(a.id) - Number(b.id))) {
@@ -173,7 +191,7 @@ export function peopleSummary(cardTx) {
     if (t.settled) p.settled += t.amount; else p.pending += t.amount
   }
   return Object.values(map)
-    .map((p, i) => ({ ...p, color: PEOPLE_COLORS[i % PEOPLE_COLORS.length] }))
+    .map(p => ({ ...p, color: personColor(p.key) }))
     .sort((a, b) => b.pending - a.pending || b.settled - a.settled)
 }
 
@@ -253,13 +271,13 @@ export const CARD_CAT = { id: 'tarjeta', name: 'Pago de tarjeta', color: '#e8b04
 /** Cambia el gasto de un corte por el que se pasa (o lo quita, si el monto es 0): nunca hay dos del mismo corte. */
 export function setCutPayment(tx, cut, amount, rest = {}) {
   const others = tx.filter(t => t.cut !== cut)
-  return amount > 0 ? [...others, { id: Date.now().toString(), type: 'expense', amount, category: CARD_CAT.id, note: `Tarjeta · corte del ${dayShort(cut)}`, date: today(), ...rest, cut }] : others
+  return amount > 0 ? [...others, { id: uid(), type: 'expense', amount, category: CARD_CAT.id, note: `Tarjeta · corte del ${dayShort(cut)}`, date: today(), ...rest, cut }] : others
 }
 
 // ─── CUENTAS (efectivo, bancos…) ─────────────────────────────────────────────
 // Opcionales: sin cuentas, todo funciona como siempre. Un movimiento puede llevar `account`;
 // las transferencias mueven dinero entre cuentas sin contar como ingreso ni gasto.
-export const ACCOUNT_COLORS = ['#3fb88a', '#5598e7', '#e8b04b', '#9085e9', '#d55181', '#e66767', '#4dd0e1', '#9aa3b2']
+export const ACCOUNT_COLORS = ['#3fb88a', '#5598e7', '#e8b04b', '#d55181', '#e66767', '#4dd0e1', '#9aa3b2']
 
 /** Saldo de cada cuenta hoy: saldo inicial + ingresos − gastos ± transferencias. `''` = movimientos sin cuenta. */
 export function accountBalances(accounts, tx, transfers = []) {
@@ -275,6 +293,9 @@ export function accountBalances(accounts, tx, transfers = []) {
   }
   return bal
 }
+
+/** Lo que tienes hoy: la suma de tus cuentas (con su saldo inicial) y de lo que no tiene cuenta. */
+export const totalOf = balances => Object.values(balances).reduce((a, v) => a + v, 0)
 
 // ─── DEUDAS PROPIAS Y METAS DE AHORRO ────────────────────────────────────────
 // Deuda: { id, name, amount (lo que debías, con correcciones), quota?, day? (día de pago), date (cuándo la anotaste) }.
@@ -337,4 +358,47 @@ export function exportRows(tx, from, to, catName, accName) {
     if (t.who && t.settled && inR(t.settledOn || t.date)) rows.push([t.settledOn || t.date, 'Te devolvieron', catName(t), t.note || '', accName(t.account), t.who, t.amount])
   }
   return rows.sort((a, b) => a[0].localeCompare(b[0]))
+}
+
+// ─── LIBRE AL DÍA ────────────────────────────────────────────────────────────
+// Lo que puedes gastar sin quedarte corto hasta que te vuelva a entrar plata.
+
+/** El día del mes en que suele entrar tu ingreso fijo: el que más plata trajo entre los que se repiten en al menos
+ *  dos de los últimos 3 meses. null si no hay un patrón. */
+export function guessPayday(tx, t = today()) {
+  const from = addDays(t, -100), byDay = {}
+  for (const x of tx) {
+    if (x.type !== 'income' || x.debt || x.date < from || x.date > t) continue
+    const d = parse(x.date).d, r = (byDay[d] ||= { sum: 0, months: new Set() })
+    r.sum += x.amount; r.months.add(x.date.slice(0, 7))
+  }
+  let best = null
+  for (const [d, r] of Object.entries(byDay)) if (r.months.size >= 2 && (!best || r.sum > best.sum)) best = { day: Number(d), sum: r.sum }
+  return best?.day ?? null
+}
+
+/** Próximo día de pago (estrictamente después de hoy). `pay`: { mode: 'auto' | 'day' | 'quincena', day? }. */
+export function nextPayday(tx, pay = {}, t = today()) {
+  const auto = !pay.mode || pay.mode === 'auto'
+  const day = auto ? guessPayday(tx, t) : pay.day
+  const days = pay.mode === 'quincena' ? [15, 31] : day ? [day] : null
+  const ym = t.slice(0, 7)
+  if (!days) { const { y, m } = parse(t); return { date: `${ym}-${pad(daysInMonth(y, m))}`, source: 'month', day: null } }
+  const next = [ym, shiftMonth(ym, 1)].flatMap(k => days.map(d => cutIn(k, d))).filter(d => d > t).sort()[0]
+  return { date: next, source: auto ? 'auto' : 'manual', day: days.length === 1 ? days[0] : null }
+}
+
+/** Libre para gastar hoy: lo que tienes, menos lo tuyo de la tarjeta sin pagar, las cuotas que vencen antes del
+ *  próximo ingreso y lo apartado en metas. `perDay` lo reparte entre los días que faltan para ese ingreso. */
+export function freeToSpend({ total, tx, card, cardTx = [], cardPaid = {}, debts = [], goals = [], pay }, t = today()) {
+  const next = nextPayday(tx, pay, t)
+  const cardOwn = card ? cardOverview(card, cardTx, cardPaid, t).debt : 0
+  const quotas = debts.reduce((a, d) => {
+    const s = debtStatus(d, tx, t)
+    return a + (s.left > 0 && s.due && s.due <= next.date ? Math.min(d.quota || s.left, s.left) : 0)
+  }, 0)
+  const saved = goals.reduce((a, g) => a + (g.saved || 0), 0)
+  const free = total - cardOwn - quotas - saved
+  const days = Math.max(1, diffDays(t, next.date))
+  return { free, perDay: Math.round(free / days), days, next: next.date, source: next.source, day: next.day, total, cardOwn, quotas, saved }
 }

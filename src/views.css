@@ -7,7 +7,7 @@
 /* ─── GRÁFICOS: base SVG ───────────────────────────────────────────────────── */
 .cw{position:relative;width:100%}
 .cw svg{display:block;overflow:visible;touch-action:pan-y}
-.tick{fill:var(--muted);font-size:11px;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.tick{fill:var(--muted);font-size:12px;font-family:var(--mono);font-variant-numeric:tabular-nums}
 .tick.sel{fill:var(--text);font-weight:700}
 .gl{stroke:var(--line);stroke-width:1}
 .axis{stroke:var(--line-2);stroke-width:1}
@@ -18,22 +18,22 @@
 .colgrp.dim{opacity:1}                     /* solo se apagan las barras: el nombre del mes se sigue leyendo */
 .seg-bar{transition:opacity .25s}
 .ln{fill:none;stroke-linecap:round;stroke-linejoin:round}
-.ln.cur{stroke:var(--expense);stroke-width:2.6;stroke-dasharray:1;animation:draw 1.5s var(--ease) both}
+.ln.cur{stroke:var(--spent);stroke-width:2.6;stroke-dasharray:1;animation:draw 1.5s var(--ease) both}
 .ln.prev{stroke:var(--muted);stroke-width:1.8;stroke-dasharray:5 5;animation:fade .9s both}
 .ln.proj{stroke:var(--text-2);stroke-width:1.8;stroke-dasharray:2 5;animation:fade 1s .9s both}
 .area-in{animation:fade 1.3s .3s both}
-.pulse-dot{fill:var(--expense);stroke:var(--ink-1);stroke-width:2.5;animation:fade .3s 1.3s both}
+.pulse-dot{fill:var(--spent);stroke:var(--ink-1);stroke-width:2.5;animation:fade .3s 1.3s both}
 .cross{stroke:var(--text-2);stroke-width:1;stroke-dasharray:3 3;opacity:.6}
 .payzone{fill:color-mix(in srgb,var(--brass) 6%,transparent);stroke:color-mix(in srgb,var(--brass) 28%,transparent);stroke-dasharray:2 4}
 .flag line{stroke:var(--text-2);stroke-width:1}
-.flag text{fill:var(--text-2);font-size:11px;font-weight:650}
+.flag text{fill:var(--text-2);font-size:12px;font-weight:650}
 .flag .pay{stroke:var(--brass);fill:var(--brass)}
 .flag text.pay{stroke:none}
 .today-mark line{stroke:var(--brass);stroke-width:1.5}
 .today-mark path{fill:var(--brass)}
 .today-mark text{fill:var(--brass);font-size:10.5px;font-weight:700}
 
-.tt{position:absolute;z-index:6;pointer-events:none;min-width:150px;padding:10px 12px;border-radius:12px;background:var(--ink-3);border:1px solid var(--line-2);box-shadow:0 16px 34px -10px rgba(0,0,0,.75);font-size:.8rem;animation:fade .15s}
+.tt{position:absolute;z-index:6;pointer-events:none;min-width:150px;padding:10px 12px;border-radius:12px;background:var(--ink-3);border:1px solid var(--line-2);font-size:.8125rem;animation:fade .15s}
 .tt b{display:block;margin-bottom:6px}
 .tt b::first-letter{text-transform:uppercase}
 .tt-row{display:flex;align-items:center;gap:8px;color:var(--text-2);line-height:1.6}
@@ -55,7 +55,7 @@
 
 .insight{color:var(--text-2);margin:-4px 0 14px;max-width:62ch;text-wrap:pretty}
 .insight b{color:var(--text);font-weight:650}
-.insight b.pos{color:var(--income)}.insight b.neg{color:var(--expense)}
+.insight b.pos{color:var(--good)}.insight b.neg{color:var(--alert)}
 
 /* ─── DONA ─────────────────────────────────────────────────────────────────── */
 @keyframes dsegIn{from{stroke-dasharray:0 var(--c)}}
@@ -75,18 +75,17 @@
 .rank-top em{margin-left:auto;font-style:normal;font-weight:650}
 .rank-bar{display:block;height:5px;border-radius:9px;background:var(--ink-2);margin-top:7px;overflow:hidden}
 .rank-bar b{display:block;height:100%;border-radius:9px;transform-origin:left;animation:growX 1.1s var(--ease) both}
-.rank-more{font-size:.78rem}
 
 /* ─── CALENDARIO ───────────────────────────────────────────────────────────── */
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
-.cal-h{text-align:center;font-size:.7rem;color:var(--muted);font-weight:650;padding-bottom:4px}
-.cal-d{aspect-ratio:1;border-radius:8px;font-size:.72rem;display:grid;place-items:center;color:var(--text-2);
-  background:color-mix(in srgb,var(--expense) calc(var(--l,0) * 21%),var(--ink-2));animation:pop .55s var(--ease) both;
+.cal-h{text-align:center;font-size:.75rem;color:var(--muted);font-weight:650;padding-bottom:4px}
+.cal-d{aspect-ratio:1;border-radius:8px;font-size:.75rem;display:grid;place-items:center;color:var(--text-2);
+  background:color-mix(in srgb,var(--spent) calc(var(--l,0) * 21%),var(--ink-2));animation:pop .55s var(--ease) both;
   transition:transform .25s var(--snap);font-variant-numeric:tabular-nums;font-weight:550}
 .cal-d.l0{--l:0}.cal-d.l1{--l:1}.cal-d.l2{--l:2}.cal-d.l3{--l:3;color:#2a0f0a;font-weight:700}.cal-d.l4{--l:4;color:#2a0f0a;font-weight:700}
 .cal-d:hover{transform:scale(1.16);position:relative;z-index:1}
 .cal-d.today{box-shadow:0 0 0 2px var(--ink-1),0 0 0 3.5px var(--brass)}
-.cal-scale{display:flex;align-items:center;gap:6px;margin-top:14px;font-size:.72rem;color:var(--muted)}
+.cal-scale{display:flex;align-items:center;gap:6px;margin-top:14px;font-size:.8125rem;color:var(--muted)}
 .cal-scale .cal-d{width:18px;height:18px;aspect-ratio:auto;animation:none;border-radius:5px}
 
 /* ─── VASOS ────────────────────────────────────────────────────────────────── */
@@ -94,8 +93,8 @@
 .glass{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 4px 12px;border-radius:18px;width:100%;
   transition:transform .4s var(--snap),background .25s;animation:rise .8s var(--ease) both;animation-delay:calc(var(--i) * 80ms)}
 .glass:hover{background:var(--ink-2)}
-.glass-pct{font-weight:750;font-size:.92rem;color:var(--text-2)}
-.glass-pct.warn{color:var(--warn)}.glass-pct.bad{color:var(--expense)}
+.glass-pct{font-weight:650;font-size:.8125rem;color:var(--text-2);text-align:center;line-height:1.3}
+.glass-pct.warn{color:var(--warn)}.glass-pct.bad{color:var(--alert)}
 .glass-name{display:flex;align-items:center;gap:6px;font-size:.85rem;font-weight:650}
 .glass-name i{width:8px;height:8px;border-radius:50%}
 .glass-amt{font-size:.86rem}.glass-amt small{color:var(--muted);font-size:.8rem}
@@ -105,12 +104,9 @@
 .bubble{animation:bubble 4s ease-in infinite;opacity:0}
 .drip{transform-box:fill-box;animation:drip 2s ease-in-out infinite}
 .glasses.paused :is(.wave,.bubble,.drip),.app:has(dialog[open]) .glasses :is(.wave,.bubble,.drip){animation-play-state:paused}   /* también detrás de una hoja abierta */
-.glass.over .glass-amt{color:var(--expense)}
+.glass.over .glass-amt{color:var(--alert)}
 
 /* ─── PRESUPUESTO ──────────────────────────────────────────────────────────── */
-.stat{display:flex;flex-direction:column;gap:6px;justify-content:center}
-.stat b{font-size:clamp(1.8rem,6vw,2.3rem);line-height:1.1}
-.stat small{font-size:.8rem}
 .blist{list-style:none;display:flex;flex-direction:column}
 .blist li+li{border-top:1px solid var(--line)}
 .brow{display:block;width:100%;text-align:left;padding:16px 6px;border-radius:12px;transition:background .2s,scale .22s var(--snap)}
@@ -153,17 +149,22 @@
 .chip-x svg{width:16px;height:16px;margin-right:-4px;opacity:.8}
 .daygroup{margin-bottom:22px}
 .list-more{display:flex;margin:0 auto 22px}
-.daygroup h3{display:flex;align-items:center;gap:12px;font-size:.92rem;margin-bottom:10px}
-.daygroup h3 span{font-weight:650}
-.daygroup h3 span::first-letter{text-transform:uppercase}
-.daygroup h3 i{flex:1;border-bottom:1.5px dotted var(--line-2)}
-.daygroup h3 em{font-style:normal;color:var(--text-2);font-weight:600}
+.daygroup :is(h2,h3){display:flex;align-items:center;gap:12px;font-size:.92rem;margin-bottom:10px}
+.daygroup :is(h2,h3) span{font-weight:650}
+.daygroup :is(h2,h3) span::first-letter{text-transform:uppercase}
+.daygroup :is(h2,h3) i{flex:1;border-bottom:1.5px dotted var(--line-2)}
+.daygroup :is(h2,h3) em{font-style:normal;color:var(--text-2);font-weight:600}
 .txlist{display:flex;flex-direction:column;gap:6px}
 .txrow{position:relative;display:flex;align-items:center;background:var(--ink-1);border:1px solid var(--line);border-radius:15px;
   transition:border-color .2s,transform .35s var(--ease),background .2s}
 .txrow:hover{border-color:var(--line-2)}
 .txrow-main{flex:1;min-width:0;min-height:68px;display:flex;align-items:center;gap:13px;padding:12px 14px;text-align:left;border-radius:inherit}
-.txrow-ico{flex:none;width:40px;height:40px;border-radius:13px;display:grid;place-items:center;transition:transform .35s var(--snap)}
+/* el ícono dice el sentido (entra, sale, es de otro) en tonos de la marca; el color de la categoría queda en el punto de abajo */
+.txrow-ico{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--ink-2);border:1px solid var(--line);color:var(--text-2);transition:transform .35s var(--snap)}
+.txrow-ico.is-out{color:var(--brass)}
+.txrow-ico.is-ext{color:#b9b0f4}
+.txrow-amt.ext,.num.ext{color:#b9b0f4}
+
 .txrow-ico svg{width:19px;height:19px}
 .txrow-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .txrow-name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -173,7 +174,7 @@
 .txrow-amt{font-weight:700;white-space:nowrap;font-size:1.02rem}
 .txrow-act{display:flex;gap:2px;padding-right:8px}
 .txrow-act .hov{display:none}
-.txrow-act .on{color:var(--income)}
+.txrow-act .on{color:var(--good)}
 @media (max-width:519px){.txrow-act .icon-btn{display:none}}   /* en el celular la fila completa abre la edición; «Me deben» marca pagos */
 @media (hover:hover) and (min-width:640px){
   .txrow:hover .txrow-act .hov,.txrow:focus-within .txrow-act .hov{display:inline-grid}
@@ -189,7 +190,30 @@
 .home-aside{display:grid;gap:16px;align-content:start;min-width:0}
 @media (min-width:900px){.home-top{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}.home-top .hero{align-self:start}}   /* el resumen termina donde termina su contenido */
 .hero{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
-.hero-lbl{color:var(--text-2);font-weight:550}
+.hero-lbl{color:var(--text-2);font-weight:550;font-size:1rem;letter-spacing:0}
+/* Inicio: la cifra principal va sobre el fondo, sin recuadro; el desglose debajo, con una línea por resta */
+.home-top>.hero{padding:6px 2px 0}
+.home-top>.hero .hero-num{font-size:clamp(2.6rem,13vw,4.25rem);color:var(--text)}
+.hero-have{font-size:.9rem;color:var(--muted)}
+.hero-have b{color:var(--text-2);font-weight:600}
+.linkish{display:inline;padding:0;min-height:0;color:var(--brass);font-weight:600;text-decoration:underline;text-underline-offset:3px;text-align:left}
+.monthstrip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;margin:0 0 16px;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--line)}
+.monthstrip>div{background:var(--ink-1);padding:14px 16px;min-width:0}
+.monthstrip dt{font-size:.8125rem;color:var(--muted)}
+.monthstrip dd{font-size:clamp(1rem,4.2vw,1.25rem);font-weight:600;display:flex;flex-direction:column;align-items:flex-start;gap:6px;overflow-wrap:anywhere}
+.monthstrip .delta{font-family:var(--sans);font-size:.8125rem;letter-spacing:0}
+@media (max-width:520px){.monthstrip{grid-template-columns:1fr 1fr}.monthstrip>div:last-child{grid-column:1/-1}}
+.analysis-open{display:flex;align-items:center;gap:14px;width:100%;text-align:left;min-height:72px}
+.analysis-open>svg:first-child{flex:none;width:22px;height:22px;color:var(--brass)}
+.analysis-open span{flex:1;display:flex;flex-direction:column;gap:2px}
+.analysis-open small{color:var(--muted);font-size:.875rem}
+.analysis-open .chev{flex:none;width:20px;height:20px;color:var(--muted)}
+/* esqueleto con la forma de un panel de gráfico (título, subtítulo, área) mientras llega el archivo */
+.skeleton{display:grid;gap:12px;min-height:320px;align-content:start}
+.skeleton i{display:block;height:14px;width:40%;border-radius:6px;background:var(--ink-2)}
+.skeleton i:nth-child(2){width:65%;height:12px}
+.skeleton .sk-chart{width:100%;height:220px;margin-top:10px;border-radius:12px}
+
 .hero .hero-num{font-size:clamp(min(2.6rem,13vw),12vw,3.6rem);line-height:1;margin:2px 0 2px}
 .hero-sub{color:var(--text-2);text-wrap:pretty}
 .hero-sub b{color:var(--text);font-weight:650;white-space:nowrap}
@@ -199,7 +223,7 @@
 .cardsum:hover{border-color:color-mix(in srgb,var(--brass) 45%,var(--line))}
 .cardsum-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .cardsum-txt small{font-size:.86rem;color:var(--text-2)}
-.cardsum-txt small:is(.warn,.neg){color:var(--c)}.cardsum-txt small.warn{--c:var(--warn)}.cardsum-txt small.neg{--c:var(--expense)}   /* «vence…» y «vencido» se veían grises: esta regla les ganaba a .warn y .neg */
+.cardsum-txt small:is(.warn,.neg){color:var(--c)}.cardsum-txt small.warn{--c:var(--warn)}.cardsum-txt small.neg{--c:var(--alert)}   /* «vence…» y «vencido» se veían grises: esta regla les ganaba a .warn y .neg */
 .cardsum-txt b{font-size:1.02rem}
 .cardsum-txt b.display{font-size:clamp(1.6rem,7vw,1.9rem);line-height:1.15}
 .cw-ico{flex:none;width:44px;height:44px;border-radius:13px;display:grid;place-items:center;background:color-mix(in srgb,var(--brass) 14%,transparent);color:var(--brass)}
@@ -215,19 +239,15 @@
 .tarjeta-view .debt{
   overflow:hidden;
   background:
-    radial-gradient(120% 90% at 100% 0%,color-mix(in srgb,var(--brass) 10%,transparent),transparent 65%),
     var(--ink-1);
   border-color:color-mix(in srgb,var(--brass) 17%,var(--line));
-  transition:border-color .3s,box-shadow .3s;
 }
 .tarjeta-view .debt>.display{color:var(--brass)}
 .tarjeta-view .limit .bar b,.tarjeta-view .person-info .bar b{transition:width .8s var(--ease)}
 .tarjeta-view .cyclepanel{
   overflow:hidden;
   background:
-    radial-gradient(100% 75% at 100% 0%,color-mix(in srgb,var(--brass) 9%,transparent),transparent 72%),
     var(--ink-1);
-  transition:border-color .3s,box-shadow .3s;
 }
 .tarjeta-view .paynow{
   padding:15px 16px;
@@ -236,11 +256,7 @@
   background:color-mix(in srgb,var(--brass) 5%,var(--ink-2));
 }
 .tarjeta-view .cyclepanel .ledger{padding:0 4px}
-.tarjeta-view .ccard{
-  box-shadow:0 34px 60px -26px rgba(0,0,0,.95),inset 0 1px 0 rgba(255,255,255,.14);
-  transition:transform .7s var(--ease),box-shadow .45s var(--ease);
-}
-.tarjeta-view .ccard-stage:hover .ccard{box-shadow:0 42px 72px -28px rgba(0,0,0,.9),0 16px 42px -30px color-mix(in srgb,var(--cc,#e8b04b) 55%,transparent),inset 0 1px 0 rgba(255,255,255,.2)}
+.tarjeta-view .ccard{transition:transform .7s var(--ease)}
 .tarjeta-view .ccard-edit{transition:transform .3s var(--snap),background .25s,color .25s}
 .tarjeta-view .ccard-stage:hover .ccard-edit{transform:translateY(-2px);background:rgba(0,0,0,.42);color:#fff3d4}
 .tarjeta-view .person-top{transition:background .25s,transform .25s var(--snap)}
@@ -259,11 +275,9 @@
 .ccard{
   aspect-ratio:1.586;max-width:440px;width:100%;margin:0 auto;border-radius:24px;padding:22px 24px;display:flex;flex-direction:column;position:relative;overflow:hidden;color:#f4eee0;
   background:
-    radial-gradient(120% 90% at var(--mx,72%) var(--my,0%),color-mix(in srgb,var(--cc,#e8b04b) 38%,rgba(255,255,255,.3)),transparent 50%),
-    repeating-radial-gradient(circle at 94% 6%,color-mix(in srgb,var(--cc,#e8b04b) 16%,transparent) 0 1px,transparent 1px 8px),
+    radial-gradient(120% 90% at var(--mx,72%) var(--my,0%),color-mix(in srgb,var(--cc,#e8b04b) 22%,rgba(255,255,255,.1)),transparent 50%),
     linear-gradient(150deg,color-mix(in srgb,var(--cc,#e8b04b) 24%,#0d0c09),color-mix(in srgb,var(--cc,#e8b04b) 8%,#0d0c09) 55%,#0b0b0a);
   border:1px solid color-mix(in srgb,var(--cc,#e8b04b) 45%,transparent);
-  box-shadow:0 34px 60px -26px rgba(0,0,0,.95),inset 0 1px 0 rgba(255,255,255,.14);
   transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .7s var(--ease);will-change:transform;
 }
 .ccard-top{display:flex;align-items:center;justify-content:space-between}
@@ -274,7 +288,7 @@
 .ccard-num{letter-spacing:.14em;font-size:1.05rem;margin-bottom:14px;color:#ebe4d4}
 .ccard-foot{display:flex;align-items:flex-end;gap:22px}
 .ccard-foot span{display:flex;flex-direction:column}
-.ccard-foot small{font-size:.75rem;text-transform:uppercase;letter-spacing:.12em;color:#a99f88}
+.ccard-foot small{font-size:.8125rem;color:#cfc4aa}
 .ccard-foot b{font-size:.92rem;font-weight:600}
 .ccard-foot>svg{margin-left:auto}
 .ccard-edit{position:absolute;top:8px;right:max(8px,calc(50% - 212px));z-index:2;background:rgba(0,0,0,.25);color:#e8dfcb}
@@ -289,7 +303,7 @@
 .cyclehead .status{flex:0 0 100%;justify-content:center;margin-top:8px}
 .status{--sc:var(--text-2);display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:4px 12px;border-radius:99px;font-size:.86rem;font-weight:650;color:var(--sc);
   border:1px solid color-mix(in srgb,var(--sc) 38%,var(--line));background:color-mix(in srgb,var(--sc) 9%,var(--ink-2))}
-.status.warn{--sc:var(--warn)}.status.bad{--sc:var(--expense)}.status.good{--sc:var(--income)}
+.status.warn{--sc:var(--warn)}.status.bad{--sc:var(--alert)}.status.good{--sc:var(--good)}
 .paynow{display:flex;flex-direction:column;gap:4px;margin-bottom:16px}
 .paynow>span{color:var(--text-2);font-weight:550}
 .paynow small{font-size:.86rem;text-wrap:pretty}
@@ -302,8 +316,8 @@
 .owed-cycle{overflow:hidden;border:1px solid var(--line);border-radius:16px;background:color-mix(in srgb,var(--ink-2) 35%,var(--ink-1));transition:border-color .3s}
 .owed-cycle-h{margin:0;font:inherit}
 .owed-cycle-head{width:100%;display:flex;align-items:center;gap:12px;min-height:56px;padding:14px 16px;text-align:left;color:inherit;transition:background-color .2s,scale .22s var(--snap)}
-.owed-cycle-head:hover{background:rgba(255,255,255,.03)}
-.owed-cycle.open .owed-cycle-head{border-bottom:1px solid var(--line);background:radial-gradient(80% 130% at 0% 0%,color-mix(in srgb,var(--brass) 8%,transparent),transparent 80%)}
+.owed-cycle-head:hover{background:var(--ink-2)}
+.owed-cycle.open .owed-cycle-head{border-bottom:1px solid var(--line);background:var(--ink-2)}
 .owed-cycle-head .chev{flex:none;width:20px;height:20px}
 .owed-cycle.open .owed-cycle-head .chev{transform:rotate(180deg)}
 .owed-cycle-title{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
@@ -314,18 +328,18 @@
 .owed-cycle-total{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right}
 .owed-cycle-total>small{font-size:.8rem;color:var(--text-2)}
 .owed-cycle-total>strong{font-size:1.15rem;color:var(--ext)}
-/* vencido y aún te deben: borde y textos en rojo, con ícono (no solo color) */
-.owed-cycle.is-late{border-color:color-mix(in srgb,var(--expense) 55%,var(--line));background:color-mix(in srgb,var(--expense) 6%,var(--ink-1))}
-.owed-cycle.is-late .owed-cycle-title>small,.owed-cycle.is-late .owed-cycle-total>strong{color:var(--expense)}
+/* vencido y aún te deben: es plata de otros, así que violeta más fuerte, con ícono y texto (el rojo queda para lo tuyo) */
+.owed-cycle.is-late{border-color:color-mix(in srgb,var(--ext) 60%,var(--line));background:color-mix(in srgb,var(--ext) 7%,var(--ink-1))}
+.owed-cycle.is-late .owed-cycle-title>small,.owed-cycle.is-late .owed-cycle-total>strong{color:#b9b0f4}
 /* archivado (ya cobrado): atenuado */
-.owed-cycle.is-done .owed-cycle-title>small{color:var(--income)}
+.owed-cycle.is-done .owed-cycle-title>small{color:var(--good)}
 .owed-cycle.is-done:not(.open) .owed-cycle-head{opacity:.75}
 .owed-cycle.is-done .owed-cycle-total>strong{color:var(--text-2);font-size:1rem}
 .owed-cycle .people{padding:0 16px}
 .owed-cycle-foot{display:flex;justify-content:flex-end;padding:10px 16px 12px;border-top:1px solid var(--line)}
 .owed-cycle-foot svg{width:16px;height:16px}
 .owed-clear{display:flex;align-items:center;gap:8px;padding:6px 2px;color:var(--text-2)}
-.owed-clear svg{width:18px;height:18px;color:var(--income)}
+.owed-clear svg{width:18px;height:18px;color:var(--good)}
 .owed-archive{justify-self:start;color:var(--text-2)}
 .owed-archive svg{width:18px;height:18px}
 @media (max-width:519px){
@@ -364,8 +378,8 @@
 .pitem-info small{font-size:.76rem}
 .check{flex:none;width:40px;height:40px;border-radius:12px;border:1.5px solid var(--line-2);display:grid;place-items:center;color:transparent;transition:all .35s var(--snap)}
 .check svg{width:16px;height:16px;stroke-width:3}
-.check:hover{border-color:var(--income)}
-.check.on{background:var(--income);border-color:var(--income);color:#04140d;transform:scale(1.06)}
+.check:hover{border-color:var(--good)}
+.check.on{background:var(--good);border-color:var(--good);color:#04140d;transform:scale(1.06)}
 .person-actions{display:flex;flex-wrap:wrap;gap:8px;padding-top:12px}
 .received-summary{
   display:grid;
@@ -374,25 +388,25 @@
   gap:12px 16px;
   padding:16px 18px;
   margin-top:16px;
-  border:1px solid color-mix(in srgb,var(--income) 28%,var(--line));
+  border:1px solid color-mix(in srgb,var(--good) 28%,var(--line));
   border-radius:14px;
-  background:color-mix(in srgb,var(--income) 7%,var(--ink-1));
+  background:color-mix(in srgb,var(--good) 7%,var(--ink-1));
 }
 .received-summary>svg{
   width:44px;height:44px;padding:11px;
   border-radius:13px;
-  color:var(--income);
-  background:color-mix(in srgb,var(--income) 13%,var(--ink-2));
+  color:var(--good);
+  background:color-mix(in srgb,var(--good) 13%,var(--ink-2));
 }
 .received-summary>div{display:grid;gap:4px;min-width:0}
 .received-summary>div b{font-size:.9rem;line-height:1.35}
 .received-summary>div small{max-width:70ch;font-size:.86rem;line-height:1.45}
 .received-summary>strong{
   padding:9px 12px;
-  border:1px solid color-mix(in srgb,var(--income) 24%,transparent);
+  border:1px solid color-mix(in srgb,var(--good) 24%,transparent);
   border-radius:10px;
-  background:color-mix(in srgb,var(--income) 10%,var(--ink-2));
-  color:var(--income);
+  background:color-mix(in srgb,var(--good) 10%,var(--ink-2));
+  color:var(--good);
   font-size:1.05rem;
   white-space:nowrap;
 }
@@ -419,7 +433,7 @@
 .account b{font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .account-id span{font-size:.88rem;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .account-out{width:100%;margin-top:12px}
-.account-out:hover{color:var(--expense);border-color:color-mix(in srgb,var(--expense) 40%,transparent);background:color-mix(in srgb,var(--expense) 10%,transparent)}
+.account-out:hover{color:var(--alert);border-color:color-mix(in srgb,var(--alert) 40%,transparent);background:color-mix(in srgb,var(--alert) 10%,transparent)}
 @media (max-width:1079px){
   .account{display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr);text-align:left;column-gap:14px;row-gap:4px}
   .account .avatar-img{grid-row:span 1;margin:0}
@@ -427,15 +441,15 @@
   .account-out,.account-links,.account .other-apps{grid-column:1/-1}
   .account-links{justify-self:start}
 }
-.grad-brass{background:linear-gradient(160deg,#f3c46a,#d9972f)}
-.group-h{margin:0 0 8px 4px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.18em;color:var(--muted)}
+.grad-brass{background:var(--brass)}
+
 .section-h{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
 .section-h .spacer{flex:1}
 
 /* ─── cuentas (efectivo, bancos…) ─── */
 .settings-col{display:flex;flex-direction:column;gap:28px;min-width:0}
 .acc-intro{display:flex;gap:16px;align-items:flex-start}
-.acc-intro h3{font-size:1rem;margin-bottom:4px}
+.acc-intro :is(h2,h3){font-size:1rem;margin-bottom:4px}
 .acc-intro p{font-size:.95rem;max-width:58ch}
 .acc-intro .btn{margin-top:14px}
 .acc-intro-ico{flex:none;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,var(--brass) 14%,transparent);color:var(--brass)}
@@ -466,10 +480,7 @@ button.accrow:hover{border-color:var(--line-2)}
 .acccard-h svg{width:14px;height:14px}
 .acccard-h .dot{width:9px;height:9px;border-radius:50%;flex:none}
 .acccard b{font-size:1.05rem;font-weight:600}
-.acc-tag{background:var(--ink-2);color:var(--text-2)}
-.acc-tag .dot{width:7px;height:7px;border-radius:50%}
 .transfer-ico{background:var(--ink-2);color:var(--text-2)}
-.transfer-arrow{width:12px;height:12px;color:var(--muted)}
 /* «Te deben» con más de 4 personas: las demás entran escalonadas al tocar «Ver todo» */
 .person-more{animation:rise .4s var(--ease) both;animation-delay:calc(var(--i,0) * 40ms)}
 
@@ -493,7 +504,7 @@ button.accrow:hover{border-color:var(--line-2)}
 .donebox[open] summary svg{transform:rotate(180deg)}
 .donebox .blist{animation:reveal .32s var(--ease)}
 /* Sello de terminado: queda torcido como un sello de caucho. La vez que se completa, cae después de que la barra se llena. */
-.seal{display:inline-flex;align-items:center;gap:5px;padding:2px 9px 2px 7px;border:1.5px solid currentColor;border-radius:7px;color:var(--income);font-weight:700;font-size:.82rem;transform:rotate(-3deg)}
+.seal{display:inline-flex;align-items:center;gap:5px;padding:2px 9px 2px 7px;border:1.5px solid currentColor;border-radius:7px;color:var(--good);font-weight:700;font-size:.82rem;transform:rotate(-3deg)}
 .seal svg{width:14px;height:14px;stroke-width:3}
 .seal.now{animation:stamp .5s var(--snap) .75s both}
 @keyframes stamp{from{opacity:0;transform:scale(1.9) rotate(-14deg)}55%{opacity:1}to{opacity:1;transform:scale(1) rotate(-3deg)}}
@@ -506,3 +517,27 @@ button.accrow:hover{border-color:var(--line-2)}
 .field-row .money .input{font-size:1.35rem;padding-left:34px}
 .field-row .money span{font-size:1.2rem}
 .chip .num.muted{margin-left:6px}
+
+/* ─── AJUSTES · PRIVACIDAD ─────────────────────────────────────────────────── */
+.privacy{display:grid;gap:16px}
+.set-h{font-size:1.125rem;margin-bottom:4px}
+.set-p{font-size:.9rem;margin-bottom:14px;max-width:62ch}
+.set-list{display:grid;gap:10px}
+.privacy .switch[aria-pressed=true]{border-color:color-mix(in srgb,var(--brass) 50%,transparent);background:color-mix(in srgb,var(--brass) 8%,var(--ink-2))}
+.privacy .switch[aria-pressed=true] .knob{background:var(--brass)}
+.pay-day{margin-top:14px;max-width:10rem}
+.set-actions{display:flex;flex-wrap:wrap;gap:10px}
+.danger-zone{border-color:color-mix(in srgb,var(--alert) 35%,var(--line))}
+.danger-zone form{display:grid;gap:12px;max-width:26rem}
+.out-ask{grid-column:1/-1;display:grid;gap:8px;margin-top:12px;text-align:left}
+.out-ask p{font-size:.9rem;color:var(--text-2)}
+.account-links{display:flex;gap:14px}
+.after-line{margin-top:8px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.sync.is-saving svg{animation:spin 1s linear infinite}
+.money-switch{margin:0 0 16px}
+.daygroup :is(h2,h3) em.ext{color:#b9b0f4}
+.with-ico{display:inline-flex;align-items:center;gap:6px}
+.with-ico svg{flex:none;width:15px;height:15px}
+.bar-2{display:flex;gap:2px}
+.bar-2>b{border-radius:0}.bar-2>b:first-child{border-radius:99px 0 0 99px}.bar-2>b:last-child{border-radius:0 99px 99px 0}

@@ -1,9 +1,10 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { Archive, ArchiveRestore, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, CreditCard, Download, HandCoins, Pencil, Plus, SlidersHorizontal, Trash2, User, Users, Lock, Unlock, ShoppingBag, X } from 'lucide-react'
+import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { Archive, ArchiveRestore, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, CreditCard, Download, HandCoins, Pencil, Plus, SlidersHorizontal, Trash2, User, Users, RotateCcw, ShoppingBag, X } from 'lucide-react'
 import CreditCardFace from '../components/CreditCardFace'
 import { Empty, Money, Seg, Sheet, Tabs } from '../components/ui'
 import { ExportSheet } from '../components/Sheets'
-import CardCharts from '../components/CardCharts'
+// Las gráficas pesan: se cargan solo al abrir su pestaña.
+const CardCharts = lazy(() => import('../components/CardCharts'))
 import {
   fmt, hexAlpha, cardOverview, cycleStart, payDateOf, shiftCycle, cycleStatus, peopleByCycle, peopleSummary, personKey, owedState,
   dayShort, relDays, diffDays, today, dayLabel, ld, sv,
@@ -16,7 +17,7 @@ const STATUS = {
   paid: { cls: 'good', text: () => 'Pagado' },
 }
 
-// Encabezado de cada corte en «Me deben»
+// Encabezado de cada corte en «Te deben»
 const OWED = {
   open: c => `En curso · cierra ${relDays(diffDays(today(), c.cut))}`,
   due:  c => `Cerró · cóbrales antes del ${dayShort(c.pay)}`,
@@ -32,7 +33,7 @@ export default function Tarjeta({ tx = [], onEditPayment, card, cardTx, cardPaid
   const [filter, setFilter] = useState('all')       // all | own | ext | <personKey>
   const [catF, setCatF] = useState('')              // '' = todas las categorías
   const [openP, setOpenP] = useState(null)
-  // «Me deben»: qué cortes se ven desplegados y si se archivan solos los ya cobrados (se guarda en este dispositivo)
+  // «Te deben»: qué cortes se ven desplegados y si se archivan solos los ya cobrados (se guarda en este dispositivo)
   const [prefs, setPrefsState] = useState(() => ({ open: 'last', archive: true, ...ld('mf_deben_prefs', {}) }))
   const setPrefs = p => { setPrefsState(prev => { const n = { ...prev, ...p }; sv('mf_deben_prefs', n); return n }); setToggled({}); prevAuto.current = null }
   const [toggled, setToggled] = useState({})        // cortes abiertos o cerrados a mano: { [cut]: bool }
@@ -112,7 +113,7 @@ export default function Tarjeta({ tx = [], onEditPayment, card, cardTx, cardPaid
       <header className="pagehead rise">
         <div><h1>Tarjeta</h1><p>Cuánto pagas tú, cuánto es de otros y cuándo vence.</p></div>
         <span className="spacer" />
-        <button className="btn btn-brass hide-m" onClick={() => onAdd()}><Plus aria-hidden="true" />Registrar compra</button>
+        <button className="btn btn-brass" onClick={() => onAdd()}><Plus aria-hidden="true" />Registrar compra</button>
       </header>
 
       <div className="card-top">
@@ -131,13 +132,16 @@ export default function Tarjeta({ tx = [], onEditPayment, card, cardTx, cardPaid
           <div className="paynow">
             <span>Pagas tú este ciclo</span>
             <b className="display num" key={cut}><Money value={cyc.own} /></b>
-            {cyc.ext > 0 && <small className="muted">El banco te cobra {fmt(cyc.own + cyc.ext)}: {fmt(cyc.ext)} son de otras personas.</small>}
+            {cyc.ext > 0 && <small className="muted">El banco te {status === 'open' ? 'cobrará' : 'cobra'} {fmt(cyc.own + cyc.ext)}: {fmt(cyc.ext)} son de otras personas.</small>}
           </div>
 
-          {status !== 'open' || cyc.own > 0 ? (
-            <button className={`btn ${paid ? 'btn-ghost' : 'btn-brass'}`} style={{ width: '100%' }} onClick={() => onTogglePaid(cut)}>
-              {paid ? <><Unlock aria-hidden="true" />Reabrir ciclo</> : <><Lock aria-hidden="true" />Ya pagué este ciclo</>}
-            </button>
+          {/* Con el ciclo abierto el pago es la excepción (pagar antes del corte): va discreto y lo dice */}
+          {paid ? (
+            <button className="btn btn-ghost" style={{ width: '100%' }} onClick={() => onTogglePaid(cut)}><RotateCcw aria-hidden="true" />Reabrir ciclo</button>
+          ) : status !== 'open' ? (
+            <button className="btn btn-brass" style={{ width: '100%' }} onClick={() => onTogglePaid(cut)}><Check aria-hidden="true" />Ya pagué este ciclo</button>
+          ) : cyc.own > 0 ? (
+            <button className="btn btn-ghost" style={{ width: '100%' }} onClick={() => onTogglePaid(cut)}><Check aria-hidden="true" />Pagué por adelantado</button>
           ) : null}
           {payment && (
             <button className="btn btn-ghost" style={{ width: '100%' }} onClick={() => onEditPayment(payment.id)}>
@@ -151,7 +155,7 @@ export default function Tarjeta({ tx = [], onEditPayment, card, cardTx, cardPaid
               <div className="ledger">
                 <div className="lrow"><span className="lbl"><i className="sw" style={{ background: 'var(--own)' }} />Tuyo</span><i className="leader" /><span className="val num">{fmt(cyc.own)}</span></div>
                 <div className="lrow"><span className="lbl"><i className="sw" style={{ background: 'var(--ext)' }} />De otras personas</span><i className="leader" /><span className="val num" style={{ color: 'var(--ext)' }}>{fmt(cyc.ext)}</span></div>
-                <div className="lrow total"><span className="lbl">El banco te cobra</span><i className="leader" /><span className="val num">{fmt(cyc.own + cyc.ext)}</span></div>
+                <div className="lrow total"><span className="lbl">El banco te {status === 'open' ? 'cobrará' : 'cobra'}</span><i className="leader" /><span className="val num">{fmt(cyc.own + cyc.ext)}</span></div>
               </div>
             </div>
           </details>
@@ -165,8 +169,13 @@ export default function Tarjeta({ tx = [], onEditPayment, card, cardTx, cardPaid
             <small className="muted">Todos los ciclos sin pagar, sin contar lo de otras personas.</small>
             {card.limit > 0 && (
               <div className="limit">
-                <div className="bar" role="progressbar" aria-label="Cupo usado" aria-valuenow={Math.round(usedPct * 100)} aria-valuemin="0" aria-valuemax="100"><b style={{ width: `${usedPct * 100}%`, background: usedPct > .85 ? 'var(--expense)' : 'var(--brass)' }} /></div>
-                <small className="muted num">Disponible {fmt(Math.max(card.limit - co.usedTotal, 0))} de {fmt(card.limit)}</small>
+                {/* cupo en dos tonos: lo tuyo y lo de otras personas, que también lo ocupa */}
+                <div className="bar bar-2" role="progressbar" aria-label="Cupo usado" aria-valuenow={Math.round(usedPct * 100)} aria-valuemin="0" aria-valuemax="100"
+                  aria-valuetext={`${Math.round(usedPct * 100)}% usado: ${fmt(co.debt)} tuyo y ${fmt(co.usedTotal - co.debt)} de otras personas`}>
+                  <b style={{ width: `${Math.min(co.debt / card.limit, 1) * 100}%`, background: usedPct > .85 ? 'var(--warn)' : 'var(--own)' }} />
+                  <b style={{ width: `${Math.min((co.usedTotal - co.debt) / card.limit, 1 - Math.min(co.debt / card.limit, 1)) * 100}%`, background: 'var(--ext)' }} />
+                </div>
+                <small className="muted">Disponible <span className="num">{fmt(Math.max(card.limit - co.usedTotal, 0))}</span> de <span className="num">{fmt(card.limit)}</span>{co.usedTotal > co.debt ? <>, <span className="num ext">{fmt(co.usedTotal - co.debt)}</span> ocupado por otras personas</> : null}</small>
               </div>
             )}
           </div>
@@ -176,7 +185,7 @@ export default function Tarjeta({ tx = [], onEditPayment, card, cardTx, cardPaid
       <div ref={tabsRef} className="tabs-anchor">
         <Tabs label="Secciones de la tarjeta" value={view} onChange={setView} options={[
           { value: 'compras', label: 'Compras' },
-          { value: 'deben', label: 'Me deben', badge: owedTotal > 0 ? <span className="badge ext-badge" aria-hidden="true">{owedCycles.reduce((n, c) => n + c.people.filter(p => p.pending > 0).length, 0)}</span> : null },
+          { value: 'deben', label: 'Te deben', badge: owedTotal > 0 ? <span className="badge ext-badge" aria-hidden="true">{owedCycles.reduce((n, c) => n + c.people.filter(p => p.pending > 0).length, 0)}</span> : null },
           { value: 'graficas', label: 'Gráficas' },
         ]} />
       </div>
@@ -190,7 +199,7 @@ export default function Tarjeta({ tx = [], onEditPayment, card, cardTx, cardPaid
             {filtered && <button className="btn btn-ghost btn-sm" onClick={() => { setFilter('all'); setCatF('') }}><X aria-hidden="true" />Quitar filtros</button>}
             {cardTx.length > 0 && (
               <button className="btn btn-ghost btn-sm" onClick={() => setExporting(true)} aria-haspopup="dialog" aria-label="Exportar a Excel" title="Exportar a Excel">
-                <Download aria-hidden="true" /><span className="hide-m">Exportar</span>
+                <Download aria-hidden="true" /><span className="wide-only">Exportar</span>
               </button>
             )}
             <p>{filtered ? `${list.length} de ${cyc.items.length}` : cyc.items.length} compra{cyc.items.length !== 1 ? 's' : ''}</p>
@@ -223,7 +232,7 @@ export default function Tarjeta({ tx = [], onEditPayment, card, cardTx, cardPaid
                 return (
                   <div key={t.id} className="txrow rise" style={{ '--i': Math.min(i, 8) * .5 }}>
                     <button className="txrow-main" onClick={() => onEdit(t.id)} aria-label={`${t.note || cat.name}, ${fmt(t.amount)}, ${cat.name}, ${whose}, ${dayLabel(t.date)}. Editar`}>
-                      <span className="txrow-ico" style={{ background: hexAlpha(cat.color, .16), color: cat.color }} aria-hidden="true">{t.who ? <User /> : <CreditCard />}</span>
+                      <span className={`txrow-ico ${t.who ? 'is-ext' : 'is-out'}`} aria-hidden="true">{t.who ? <User /> : <CreditCard />}</span>
                       <span className="txrow-info">
                         <span className="txrow-name">{t.note || cat.name}</span>
                         <span className="txrow-meta"><i className="dot" style={{ background: t.who ? 'var(--ext)' : 'var(--own)' }} aria-hidden="true" /><span>{whose} · {cat.name} · {dayLabel(t.date)}</span></span>
@@ -247,7 +256,7 @@ export default function Tarjeta({ tx = [], onEditPayment, card, cardTx, cardPaid
         <section className="panel" role="tabpanel" aria-label="Lo que te deben">
           <div className="panel-h">
             <h3>Lo que te deben</h3><span className="spacer" />{owedTotal > 0 && <b style={{ color: 'var(--ext)' }}><Money value={owedTotal} /></b>}
-            <button className="icon-btn panel-opts" onClick={() => setOptsOpen(true)} aria-label="Opciones de «Me deben»" title="Opciones"><SlidersHorizontal aria-hidden="true" /></button>
+            <button className="icon-btn panel-opts" onClick={() => setOptsOpen(true)} aria-label="Opciones de «Te deben»" title="Opciones"><SlidersHorizontal aria-hidden="true" /></button>
             <p>Compras que hiciste para otras personas, por corte y por persona.</p>
           </div>
           {owedCycles.length === 0 ? (
@@ -284,7 +293,7 @@ export default function Tarjeta({ tx = [], onEditPayment, card, cardTx, cardPaid
                           return (
                             <div key={p.key} className={`person ${open ? 'open' : ''}`}>
                               <button className="person-top" onClick={() => setOpenP(open ? null : personId)} aria-expanded={open}>
-                                <span className="avatar" aria-hidden="true" style={{ background: hexAlpha(p.color, .2), color: p.color, boxShadow: `inset 0 0 0 1.5px ${hexAlpha(p.color, .55)}` }}>{p.name.slice(0, 1).toUpperCase()}</span>
+                                <span className="avatar" aria-hidden="true" style={{ background: hexAlpha(p.color, .22), color: 'var(--text)', boxShadow: `inset 0 0 0 1.5px ${hexAlpha(p.color, .7)}` }}>{p.name.slice(0, 1).toUpperCase()}</span>
                                 <span className="person-info">
                                   <b>{p.name}</b>
                                   <span className="muted">{p.count} compra{p.count !== 1 ? 's' : ''}{p.settled > 0 ? ` · pagó ${fmt(p.settled)}` : ''}</span>
@@ -361,8 +370,10 @@ export default function Tarjeta({ tx = [], onEditPayment, card, cardTx, cardPaid
       <ExportSheet open={exporting} onClose={() => setExporting(false)} card={card} cycle={[start, cut]} cardTx={cardTx} getCat={getCat} />
 
       {shownView === 'graficas' && (
-        <CardCharts card={card} cardTx={cardTx} co={co} cut={cut} onPickCut={setSel} getCat={getCat}
-          onFilter={(who, cat) => viewCyclePurchases(cut, who, cat)} />
+        <Suspense fallback={<div className="panel skeleton" aria-hidden="true"><i /><i /><i className="sk-chart" /></div>}>
+          <CardCharts card={card} cardTx={cardTx} co={co} cut={cut} onPickCut={setSel} getCat={getCat}
+            onFilter={(who, cat) => viewCyclePurchases(cut, who, cat)} />
+        </Suspense>
       )}
     </div>
   )

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { CircleAlert, Trash2, Users, ArrowRight, ArrowDownRight, ArrowUpRight, ArrowLeftRight, CalendarDays, Download, Minus, Pencil, Plus } from 'lucide-react'
+import { CircleAlert, Trash2, Users, ArrowRight, ArrowDownRight, ArrowUpRight, ArrowLeftRight, CalendarDays, CreditCard, Download, Minus, Pencil, Plus } from 'lucide-react'
 import { Sheet, MoneyInput, Seg } from './ui'
 import { CARD_CAT, SWATCHES, CARD_COLORS, ACCOUNT_COLORS, fmt, today, addDays, cycleOf, payDateOf, dayShort, relDays, diffDays, personKey, debtStatus, goalPlan, thisMonth, shiftMonth } from '../finance'
 
@@ -37,6 +37,18 @@ export const lastAccount = accounts => {
   return accounts[0]?.id || ''
 }
 const rememberAccount = id => { try { if (id) localStorage.setItem(LAST_ACCOUNT, id) } catch { /* sin storage */ } }
+// Lo mismo con la categoría, por tipo (gasto, ingreso, tarjeta): casi siempre es la de la vez pasada.
+const lastCat = (kind, list = []) => { try { const v = localStorage.getItem('mf_last_cat_' + kind); if (list.some(c => c.id === v)) return v } catch { /* sin storage */ } return list[0]?.id || '' }
+const rememberCat = (kind, id) => { try { if (id) localStorage.setItem('mf_last_cat_' + kind, id) } catch { /* sin storage */ } }
+
+/** Cuánto te quedaría libre por día después de anotar esto (`delta` resta si es gasto tuyo, suma si es ingreso). */
+function AfterLine({ free, delta }) {
+  if (!free || !delta) return null
+  const perDay = Math.round((free.free + delta) / free.days)
+  return <p className="hint after-line" aria-live="polite">{perDay >= 0
+    ? <>Después te quedan ≈ <b className="num">{fmt(perDay)}</b> al día hasta el {dayShort(free.next)}.</>
+    : <>Con esto te pasas de lo que tienes libre hasta el {dayShort(free.next)}.</>}</p>
+}
 
 // Al editar, «Eliminar» reemplaza a «Cancelar» (la X de arriba ya cierra). Borrar siempre deja «Deshacer».
 const Actions = ({ onCancel, onDelete, label = 'Guardar' }) => (
@@ -90,34 +102,53 @@ function WhoField({ id, on, onToggle, who, setWho, people, title, sub, label }) 
   )
 }
 
-// ─── MOVIMIENTO ──────────────────────────────────────────────────────────────
-export function TxSheet({ open, onClose, tx, transfer, cats, accounts = [], people = [], onSave, onDelete, onSaveTransfer, onDeleteTransfer }) {
-  const title = transfer ? 'Editar movimiento entre cuentas' : tx?.debt ? (tx.type === 'income' ? 'Editar préstamo recibido' : 'Editar abono') : tx ? 'Editar movimiento' : 'Registrar movimiento'
+// ─── REGISTRAR: gasto, ingreso, compra con tarjeta o mover entre cuentas ───────
+// Un solo botón «Registrar» (abajo al centro en el celular, arriba en la barra del PC) abre siempre esta hoja.
+// `kind` elige el tipo de entrada (en Tarjeta empieza en «Tarjeta»); se cambia con un toque y el monto se conserva.
+export function TxSheet({ open, onClose, tx, transfer, kind, card, free, cats, accounts = [], people = [], onSave, onDelete, onSaveTransfer, onDeleteTransfer, onSaveCard }) {
+  const title = transfer ? 'Editar movimiento entre cuentas' : tx?.debt ? (tx.type === 'income' ? 'Editar préstamo recibido' : 'Editar abono') : tx ? 'Editar movimiento' : 'Registrar'
   return (
     <Sheet open={open} onClose={onClose} title={title}>
-      <TxForm tx={tx} transfer={transfer} cats={cats} accounts={accounts} people={people} onClose={onClose} onSave={onSave} onDelete={onDelete}
-        onSaveTransfer={onSaveTransfer} onDeleteTransfer={onDeleteTransfer} />
+      <Registrar tx={tx} transfer={transfer} kind={kind} card={card} free={free} cats={cats} accounts={accounts} people={people} onClose={onClose}
+        onSave={onSave} onDelete={onDelete} onSaveTransfer={onSaveTransfer} onDeleteTransfer={onDeleteTransfer} onSaveCard={onSaveCard} />
     </Sheet>
   )
 }
-function TxForm({ tx, transfer, cats, accounts, people, onClose, onSave, onDelete, onSaveTransfer, onDeleteTransfer }) {
+function Registrar({ kind, card, onSaveCard, ...p }) {
+  const fresh = !p.tx && !p.transfer
+  const [type, setType] = useState(fresh && kind === 'card' && card ? 'card' : 'expense')
+  const [amount, setAmount] = useState('')
+  const types = fresh ? typeOptions(card, p.accounts) : null
+  const pick = t => setType(t)
+  return type === 'card'
+    ? <CardTxForm card={card} cats={p.cats} people={p.people} free={p.free} onClose={p.onClose} onSave={onSaveCard} amount0={amount} onAmount={setAmount}
+        typeSeg={<div className="field"><Seg full label="¿Qué vas a anotar?" value="card" onChange={pick} options={types} /></div>} />
+    : <TxForm key={type} {...p} type0={fresh ? type : undefined} amount0={amount} onAmount={setAmount} types={types} onType={pick} />
+}
+const typeOptions = (card, accounts) => [
+  { value: 'expense', label: 'Gasto', cls: 'exp', Icon: ArrowDownRight },
+  { value: 'income', label: 'Ingreso', cls: 'inc', Icon: ArrowUpRight },
+  ...(card ? [{ value: 'card', label: 'Tarjeta', cls: 'card', Icon: CreditCard }] : []),
+  ...(accounts.length >= 2 ? [{ value: 'transfer', label: 'Mover', Icon: ArrowLeftRight }] : []),
+]
+function TxForm({ tx, transfer, cats, accounts, people, free, onClose, onSave, onDelete, onSaveTransfer, onDeleteTransfer, type0, amount0 = '', onAmount, types, onType }) {
   const hasAcc = accounts.length > 0
-  const canTransfer = accounts.length >= 2 && !tx                 // un gasto ya guardado no se convierte en transferencia
   const isDebt = !!tx?.debt                                        // abono o préstamo: sin tipo, categoría ni persona que elegir
-  const [type, setType] = useState(transfer ? 'transfer' : tx?.type || 'expense')
+  const [type] = useState(transfer ? 'transfer' : tx?.type || type0 || 'expense')
   const [account, setAccount] = useState(tx ? tx.account || '' : lastAccount(accounts))
   const [from, setFrom] = useState(transfer?.from || accounts[0]?.id || '')
   const [to, setTo] = useState(transfer?.to || accounts[1]?.id || '')
   const src = transfer || tx
-  const [amount, setAmount] = useState(src ? String(src.amount) : '')
-  const [cat, setCat] = useState(tx?.category || cats[tx?.type || 'expense']?.[0]?.id || '')
+  const [amount, setAmountState] = useState(src ? String(src.amount) : amount0)
+  const setAmount = v => { setAmountState(v); onAmount?.(v) }
+  const [cat, setCat] = useState(tx?.category || lastCat(type, cats[type]))
   const [note, setNote] = useState(src?.note || '')
   const [date, setDate] = useState(src?.date || today())
   const [lend, setLend] = useState(!!tx?.who)
   const [who, setWho] = useState(tx?.who || '')
   const [err, setErr] = useState('')
   const isTransfer = type === 'transfer'
-  const changeType = t => { setType(t); setErr(''); if (t !== 'transfer') setCat(cats[t]?.[0]?.id || '') }
+  const changeType = t => onType(t)   // cada tipo arranca su propio formulario (con su última categoría), con el mismo monto
   const submit = e => {
     e.preventDefault()
     if (!Number(amount)) return setErr('Escribe un monto mayor que cero.')
@@ -131,19 +162,21 @@ function TxForm({ tx, transfer, cats, accounts, people, onClose, onSave, onDelet
     if (type === 'expense' && lend && !w) return setErr('Indica quién te lo debe.')
     const kept = !!w && !!tx?.settled && personKey(tx.who) === personKey(w)   // cambiar de persona lo deja pendiente otra vez
     rememberAccount(account)
+    rememberCat(type, cat)
     onSave({ id: tx?.id, type, amount: Number(amount), category: cat, note: note.trim(), date: date || today(), account: account || undefined,
       who: w || undefined, settled: kept || undefined, settledOn: kept ? tx.settledOn : undefined })
   }
-  const types = [{ value: 'expense', label: 'Gasto', cls: 'exp', Icon: ArrowDownRight }, { value: 'income', label: 'Ingreso', cls: 'inc', Icon: ArrowUpRight }]
-  if (canTransfer) types.push({ value: 'transfer', label: 'Mover', Icon: ArrowLeftRight })
   const saveLabel = tx || transfer ? 'Guardar cambios' : isTransfer ? 'Mover dinero' : type === 'income' ? 'Guardar ingreso' : 'Guardar gasto'
   const nameOf = id => accounts.find(a => a.id === id)?.name || '…'
+  const n = Number(amount) || 0
+  const delta = tx || isTransfer || isDebt ? 0 : type === 'income' ? n : lend ? 0 : -n
   return (
     <form onSubmit={submit}>
-      {!transfer && !isDebt && <div className="field"><Seg full label="¿Qué vas a anotar?" value={type} onChange={changeType} options={types} /></div>}
+      {types && <div className="field"><Seg full label="¿Qué vas a anotar?" value={type} onChange={changeType} options={types} /></div>}
       {isDebt && <p className="hint">{type === 'income' ? 'Plata de un préstamo: suma a tu saldo, pero no cuenta como ingreso.' : 'Abono a una deuda: sale de tu saldo, pero no cuenta como gasto.'}</p>}
       {isTransfer && <p className="hint">Pasar plata de una cuenta a otra (por ejemplo, sacar efectivo del banco) no es gasto ni ingreso: solo cambia dónde está.</p>}
-      <div className="field"><label htmlFor="tx-amt">¿Cuánto?</label><MoneyInput id="tx-amt" autoFocus value={amount} onChange={v => { setAmount(v); setErr('') }} /></div>
+      <div className="field"><label htmlFor="tx-amt">¿Cuánto?</label><MoneyInput id="tx-amt" autoFocus value={amount} onChange={v => { setAmount(v); setErr('') }} />
+        <AfterLine free={free} delta={delta} /></div>
       {isTransfer ? (
         <>
           <div className="field"><span className="lbl">Sale de</span><AccountPicker label="Cuenta de origen" accounts={accounts} value={from} onChange={v => { setFrom(v); setErr('') }} /></div>
@@ -331,16 +364,17 @@ function CardSetupForm({ card, onClose, onSave }) {
 }
 
 // ─── TARJETA: COMPRA ─────────────────────────────────────────────────────────
-export function CardTxSheet({ open, onClose, tx, card, cats, people, onSave, onDelete }) {
+export function CardTxSheet({ open, onClose, tx, card, cats, people, free, onSave, onDelete }) {
   return (
     <Sheet open={open} onClose={onClose} title={tx ? 'Editar compra' : 'Registrar compra con tarjeta'}>
-      <CardTxForm tx={tx} card={card} cats={cats} people={people} onClose={onClose} onSave={onSave} onDelete={onDelete} />
+      <CardTxForm tx={tx} card={card} cats={cats} people={people} free={free} onClose={onClose} onSave={onSave} onDelete={onDelete} />
     </Sheet>
   )
 }
-function CardTxForm({ tx, card, cats, people, onClose, onSave, onDelete }) {
-  const [amount, setAmount] = useState(tx ? String(tx.amount) : '')
-  const [cat, setCat] = useState(tx?.category || cats.expense[0]?.id || '')
+function CardTxForm({ tx, card, cats, people, free, onClose, onSave, onDelete, typeSeg, amount0 = '', onAmount }) {
+  const [amount, setAmountState] = useState(tx ? String(tx.amount) : amount0)
+  const setAmount = v => { setAmountState(v); onAmount?.(v) }
+  const [cat, setCat] = useState(tx?.category || lastCat('card', cats.expense))
   const [note, setNote] = useState(tx?.note || '')
   const [date, setDate] = useState(tx?.date || today())
   const [ext, setExt] = useState(!!tx?.who)
@@ -350,13 +384,17 @@ function CardTxForm({ tx, card, cats, people, onClose, onSave, onDelete }) {
     e.preventDefault()
     if (!Number(amount)) return setErr('Escribe un monto mayor que cero.')
     if (ext && !who.trim()) return setErr('Indica de quién es la compra.')
+    rememberCat('card', cat)
     onSave({ id: tx?.id, amount: Number(amount), category: cat, note: note.trim(), date: date || today(),
       who: ext ? who.trim() : '', settled: ext ? !!tx?.settled && tx?.who?.trim().toLowerCase() === who.trim().toLowerCase() : false })
   }
   const cut = date ? cycleOf(date, card.cutDay) : null
   return (
     <form onSubmit={submit}>
-      <div className="field"><label htmlFor="ct-amt">¿Cuánto?</label><MoneyInput id="ct-amt" autoFocus value={amount} onChange={v => { setAmount(v); setErr('') }} /></div>
+      {typeSeg}
+      <div className="field"><label htmlFor="ct-amt">¿Cuánto?</label><MoneyInput id="ct-amt" autoFocus value={amount} onChange={v => { setAmount(v); setErr('') }} />
+        <AfterLine free={free} delta={tx || ext ? 0 : -(Number(amount) || 0)} /></div>
+
       <div className="field"><span className="lbl">¿En qué?</span><CatPicker options={cats.expense} value={cat} onChange={setCat} /></div>
       <DateField id="ct-date" label="¿Cuándo compraste?" value={date} onChange={setDate} />
       <div className="field"><label htmlFor="ct-note">Descripción <span className="muted">(opcional)</span></label><input id="ct-note" className="input" placeholder="Ej: zapatos de mamá" value={note} onChange={e => setNote(e.target.value)} /></div>

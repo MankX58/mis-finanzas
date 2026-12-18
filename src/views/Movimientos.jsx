@@ -1,16 +1,16 @@
 import { startTransition, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Search, ReceiptText, X, Wallet, SlidersHorizontal, ArrowDownRight, ArrowUpRight, Download } from 'lucide-react'
-import MonthHead, { MonthSwitch } from '../components/MonthHead'
+import MonthHead, { MonthSwitch, MoneySwitch } from '../components/MonthHead'
 import TxRow, { TransferRow } from '../components/TxRow'
 import OwedPanel from '../components/Owed'
 import { Empty, Seg, Sheet, Tabs } from '../components/ui'
 import { ExportSheet } from '../components/Sheets'
-import { CARD_CAT, fmt, fmtSigned, dayLabel, monthTitle, thisMonth, owedBy } from '../finance'
+import { CARD_CAT, fmt, fmtSigned, dayLabel, monthTitle, thisMonth, owedBy, ld, sv, totalOf } from '../finance'
 
 const PAGE = 40, ANIM = 12
 
 /** Dos pestañas: la lista de siempre y quién te debe por gastos que pagaste tú. Sin gastos por otros, solo la lista. */
-export default function Movimientos({ people = [], card, onSettleAllOwed, onEditOwed, ...props }) {
+export default function Movimientos({ people = [], card, onSettleAllOwed, onEditOwed, goTo, ...props }) {
   const [tab, setTab] = useState('lista')
   const shown = useDeferredValue(tab)                  // la píldora se mueve ya; la vista nueva se dibuja en pedacitos
   const [owedView, setOwedView] = useState('tx')       // aquí siempre se entra por los gastos normales
@@ -19,6 +19,7 @@ export default function Movimientos({ people = [], card, onSettleAllOwed, onEdit
   return (
     <div className="view">
       <MonthHead title="Movimientos" sub="Todo lo que entra y sale, día por día." />
+      <MoneySwitch current="movimientos" goTo={goTo} />
       {loans.length > 0 && (
         <div className="rise">
           <Tabs label="Secciones de movimientos" value={tab} onChange={setTab} options={[
@@ -40,6 +41,9 @@ export default function Movimientos({ people = [], card, onSettleAllOwed, onEdit
 function Lista({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, cats, getCat, filters, setFilters, onEdit, onEditTransfer, onDelete, onSettle, onAdd }) {
   const [sheet, setSheet] = useState(false)
   const [exporting, setExporting] = useState(false)
+  // Orden: por fecha (agrupado por día) o del monto mayor al menor (una sola lista). Se recuerda en este dispositivo.
+  const [sort, setSortState] = useState(() => ld('mf_mov_sort', 'fecha'))
+  const setSort = v => { setSortState(v); sv('mf_mov_sort', v) }
   const { q, type, cat, month, acc = '' } = filters
   const set = patch => setFilters(f => ({ ...f, ...patch }))
   const options = [...(type ? cats[type] || [] : [...(cats.income || []), ...(cats.expense || [])]), ...(type !== 'income' && tx.some(t => t.category === CARD_CAT.id) ? [CARD_CAT] : [])]
@@ -63,10 +67,13 @@ function Lista({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, 
       .filter(t => !acc || t.from === acc || t.to === acc)
       .filter(t => !s || (t.note || 'transferencia').toLowerCase().includes(s))
       .map(t => ({ kind: 'move', t }))
-    return [...base, ...moves].sort((a, b) => b.t.date.localeCompare(a.t.date) || Number(b.t.id) - Number(a.t.id))
-  }, [tx, transfers, q, type, cat, month, acc, getCat]) // eslint-disable-line react-hooks/exhaustive-deps
+    return [...base, ...moves].sort(sort === 'monto'
+      ? (a, b) => b.t.amount - a.t.amount || b.t.date.localeCompare(a.t.date)
+      : (a, b) => b.t.date.localeCompare(a.t.date) || Number(b.t.id) - Number(a.t.id))
+  }, [tx, transfers, q, type, cat, month, acc, getCat, sort]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const groups = useMemo(() => {
+    if (sort === 'monto') return list.length ? [{ date: '', items: list }] : []
     const g = []
     for (const t of list) {
       const last = g[g.length - 1]
@@ -74,12 +81,12 @@ function Lista({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, 
       else g.push({ date: t.t.date, items: [t] })
     }
     return g
-  }, [list])
+  }, [list, sort])
 
   // Se dibuja por partes: con miles de movimientos, pintar todo de una vez tardaba 20 s en un celular lento.
   // Llegan más filas al acercarse al final (o con el botón); los filtros vuelven a empezar arriba.
   const [limit, setLimit] = useState(PAGE)
-  useEffect(() => setLimit(PAGE), [q, type, cat, month, acc])
+  useEffect(() => setLimit(PAGE), [q, type, cat, month, acc, sort])
   const shown = useMemo(() => { let n = 0; return groups.filter(g => (n += g.items.length) - g.items.length < limit) }, [groups, limit])
   const left = list.length - shown.reduce((a, g) => a + g.items.length, 0)
   const moreRef = useRef(null)
@@ -94,9 +101,10 @@ function Lista({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, 
 
   const txs = list.filter(x => x.kind === 'tx').map(x => x.t)
   const inc = txs.filter(t => t.type === 'income').reduce((a, t) => a + t.amount, 0)
-  const exp = txs.filter(t => t.type === 'expense').reduce((a, t) => a + t.amount, 0)
+  const exp = txs.filter(t => t.type === 'expense' && !t.who).reduce((a, t) => a + t.amount, 0)
+  const lent = txs.filter(t => t.type === 'expense' && t.who).reduce((a, t) => a + t.amount, 0)
   const filtered = q || type || cat || month || acc
-  const total = Object.values(balances).reduce((a, v) => a + v, 0)
+  const total = totalOf(balances)
   const catName = options.find(c => c.id === cat)?.name || [...(cats.income || []), ...(cats.expense || [])].find(c => c.id === cat)?.name
 
   // filtros activos como etiquetas que se quitan con un toque
@@ -131,7 +139,7 @@ function Lista({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, 
       <div className="toolbar rise" style={{ '--i': 1 }}>
         <label className="search">
           <Search aria-hidden="true" />
-          <input className="input" type="search" placeholder="Buscar: mercado, arriendo…" value={q} onChange={e => set({ q: e.target.value })} aria-label="Buscar movimientos" />
+          <input id="search" className="input" type="search" placeholder="Buscar" title="Busca por nota, categoría o persona" value={q} onChange={e => set({ q: e.target.value })} aria-label="Buscar movimientos" aria-keyshortcuts="/" />
         </label>
         <button className="btn btn-ghost" onClick={() => setSheet(true)} aria-haspopup="dialog">
           <SlidersHorizontal aria-hidden="true" />Filtros{active.length > 0 && <><span className="badge" aria-hidden="true">{active.length}</span><span className="sr">, {active.length} activos</span></>}
@@ -155,7 +163,8 @@ function Lista({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, 
         <span>{list.length} movimiento{list.length !== 1 ? 's' : ''}{acc && hasAcc ? ` · ${acc === 'none' ? 'sin cuenta' : accOf(acc)?.name}` : ''}</span>
         <span className="spacer" />
         {inc > 0 && <span className="num pos">+{fmt(inc)}</span>}
-        {exp > 0 && <span className="num neg">−{fmt(exp)}</span>}
+        {exp > 0 && <span className="num out">−{fmt(exp)}</span>}
+        {lent > 0 && <span className="num ext" title="Pagado por otras personas">−{fmt(lent)} de otros</span>}
         {filtered && <button className="btn btn-ghost btn-sm" onClick={clearAll}><X aria-hidden="true" />Quitar filtros</button>}
       </div>
 
@@ -166,10 +175,15 @@ function Lista({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, 
         </Empty></div>
       ) : (
         shown.map((g, gi) => {
-          const dayTotal = g.items.reduce((a, { kind, t }) => a + (kind === 'move' ? 0 : t.type === 'income' ? t.amount : -t.amount), 0)
+          // el total del día es solo lo tuyo; lo que pagaste por otras personas va aparte, en violeta
+          let own = 0, other = 0
+          for (const { kind, t } of g.items) if (kind === 'tx') { if (t.who) other += t.amount; else own += t.type === 'income' ? t.amount : -t.amount }
+          const hasOwn = g.items.some(x => x.kind === 'tx' && !x.t.who)
           return (
-            <section key={g.date} className="daygroup" aria-label={dayLabel(g.date)}>
-              <h3 className="rise" style={{ '--i': Math.min(gi, 6) * .4 }}><span>{dayLabel(g.date)}</span><i aria-hidden="true" />{g.items.some(x => x.kind === 'tx') && <em className={`num ${dayTotal >= 0 ? 'pos' : ''}`}>{dayTotal >= 0 ? '+' : '−'}{fmt(dayTotal)}</em>}</h3>
+            <section key={g.date || 'monto'} className="daygroup" aria-label={g.date ? dayLabel(g.date) : 'Del monto mayor al menor'}>
+              <h2 className="rise" style={{ '--i': Math.min(gi, 6) * .4 }}><span>{g.date ? dayLabel(g.date) : 'Del monto mayor al menor'}</span><i aria-hidden="true" />
+                {g.date && other > 0 && <em className="num ext">{fmt(other)} de otros</em>}
+                {g.date && hasOwn && <em className={`num ${own >= 0 ? 'pos' : ''}`}>{own >= 0 ? '+' : '−'}{fmt(own)}</em>}</h2>
               <div className="txlist">
                 {g.items.map(({ kind, t }, i) => kind === 'move'
                   ? <TransferRow key={'m' + t.id} i={gi + i} anim={row++ < ANIM} t={t} from={accOf(t.from)} to={accOf(t.to)} onEdit={onEditTransfer} />
@@ -186,7 +200,11 @@ function Lista({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, 
           <Seg full label="Tipo" value={type} onChange={v => set({ type: v, cat: '' })}
             options={[{ value: '', label: 'Todo' }, { value: 'income', label: 'Ingresos', cls: 'inc', Icon: ArrowUpRight }, { value: 'expense', label: 'Gastos', cls: 'exp', Icon: ArrowDownRight }]} />
         </div>
+        <div className="field"><span className="lbl">Orden</span>
+          <Seg full label="Orden" value={sort} onChange={setSort} options={[{ value: 'fecha', label: 'Más recientes' }, { value: 'monto', label: 'Monto mayor' }]} />
+        </div>
         <div className="field"><span className="lbl">¿De cuándo?</span>
+
           <Seg full label="Periodo" value={month ? 'mes' : 'todo'} onChange={v => set({ month: v === 'mes' ? (month || thisMonth()) : '' })}
             options={[{ value: 'todo', label: 'Todo el tiempo' }, { value: 'mes', label: 'Un mes' }]} />
           {month && <MonthSwitch month={month} setMonth={m => set({ month: m })} />}

@@ -1,5 +1,17 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { Seg } from './ui'
 import { monthTitle, shiftMonth, thisMonth } from '../finance'
+
+/** Solo en el celular: Presupuesto vive junto a Movimientos (la barra de abajo tiene 4 destinos y «Registrar»). */
+export function MoneySwitch({ current, goTo }) {
+  return (
+    <div className="narrow-only money-switch">
+      <Seg full label="Ver" value={current} onChange={v => v !== current && goTo(v)}
+        options={[{ value: 'movimientos', label: 'Movimientos' }, { value: 'presupuesto', label: 'Presupuesto' }]} />
+    </div>
+  )
+}
+
 
 /** Selector de mes (con salto rápido a "hoy"). */
 export function MonthSwitch({ month, setMonth }) {

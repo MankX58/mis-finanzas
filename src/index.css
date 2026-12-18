@@ -1,28 +1,33 @@
 /* ═══ MIS FINANZAS ═══════════════════════════════════════════════════════════
-   Misma base que Mi Espacio y Mi semestre (grises, Sora, JetBrains Mono para
-   números); el acento propio de esta app es el latón.                          */
+   Sistema de la marca: un solo negro cálido (#1b1305) de fondo y superficies que suben de tono con trazos finos,
+   sin sombras. Papel (#f5f2ea) para el texto y lo que entra; latón (#e8b04b) para lo gastado, lo tuyo y la acción
+   principal; violeta (#9085e9) solo para la plata de otras personas. El coral queda para alertas reales
+   (vencido, pasado del límite, error) y el verde para confirmar (al día, guardado). Sora para el texto y
+   JetBrains Mono con cifras tabulares para montos, porcentajes y fechas. */
 @import '@fontsource-variable/sora/index.css';
 @import '@fontsource-variable/jetbrains-mono/index.css';
 
 *{box-sizing:border-box;margin:0;padding:0}
 :root{
-  /* grises neutros, cercanos a los de Mi semestre */
-  --ink-0:#0a0a0b;      /* fondo */
-  --ink-1:#121213;      /* panel */
-  --ink-2:#1a1a1c;      /* panel elevado / input */
-  --ink-3:#242427;      /* hover */
-  --line:#232326;       /* trazo fino */
-  --line-2:#323236;     /* trazo fuerte */
-  --text:#ececf1;
-  --text-2:#c4c4cc;
-  --muted:#8b8b96;
-  --brass:#e8b04b;      /* acento: acciones y selección */
+  /* superficies: el negro cálido de la marca y tres pasos más claros (contraste medido: texto ≥ 12:1, secundario ≥ 5:1) */
+  --ink-0:#1b1305;      /* fondo */
+  --ink-1:#231a0c;      /* panel */
+  --ink-2:#2c2213;      /* panel elevado / campo */
+  --ink-3:#372b19;      /* hover */
+  --line:#3a2e1d;       /* trazo fino */
+  --line-2:#4d3f29;     /* trazo fuerte */
+  --text:#f5f2ea;       /* papel */
+  --text-2:#d9d1c1;
+  --muted:#ab9f88;
+  --brass:#e8b04b;      /* lo gastado, lo tuyo y la acción principal */
   --brass-ink:#1b1305;
-  --income:#5ccfa0;
-  --expense:#f27d6a;
-  --warn:#f0c85a;
+  --spent:var(--brass); /* gráficos: lo que salió */
+  --earned:#d9d1c1;     /* gráficos: lo que entró */
+  --good:#8fd0a8;       /* confirmar: al día, guardado, cobrado */
+  --alert:#f2876d;      /* solo alertas reales, siempre con texto o ícono */
+  --warn:#f3cf7a;       /* por vencer */
   --own:#e8b04b;        /* "tuyo" en la tarjeta */
-  --ext:#9085e9;        /* "ajeno" en la tarjeta */
+  --ext:#9085e9;        /* solo la plata de otras personas */
   --mono:'JetBrains Mono Variable',ui-monospace,monospace;
   --sans:'Sora Variable',system-ui,-apple-system,'Segoe UI',sans-serif;
   --ease:cubic-bezier(.16,1,.3,1);          /* ease-out exponencial */
@@ -38,12 +43,6 @@ body{
   min-height:100dvh;-webkit-font-smoothing:antialiased;
   accent-color:var(--brass);caret-color:var(--brass);
 }
-/* resplandor del acento, igual que en las otras dos apps */
-body::before{
-  content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;
-  background:
-    radial-gradient(60rem 40rem at 110% -10%,rgba(232,176,75,.035),transparent 60%);
-}
 ::selection{background:var(--brass);color:var(--brass-ink)}
 ::-webkit-scrollbar{width:10px;height:10px}
 ::-webkit-scrollbar-thumb{background:var(--line-2);border-radius:99px;border:3px solid transparent;background-clip:content-box}
@@ -54,8 +53,12 @@ input,select,textarea{font:inherit;color:inherit}
 h1,h2,h3{font-weight:600;letter-spacing:-.01em}
 .num{font-family:var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.03em}
 .display{font-family:var(--mono);font-weight:500;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
-.pos{color:var(--income)} .neg{color:var(--expense)}
+.pos{color:var(--text)} .out{color:var(--spent)} .neg{color:var(--alert)} .good{color:var(--good)}
+/* cifras tabulares también dentro de frases: fechas, porcentajes y montos quedan alineados */
+body{font-variant-numeric:tabular-nums}
+h1,h2,h3{text-wrap:balance}
 .muted{color:var(--muted)}
+.small{font-size:.875rem;line-height:1.5}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 /* ─── MOVIMIENTO ───────────────────────────────────────────────────────────── */
@@ -122,58 +125,64 @@ h1,h2,h3{font-weight:600;letter-spacing:-.01em}
 
 /* ─── SHELL ────────────────────────────────────────────────────────────────── */
 .app{min-height:100dvh;display:flex;flex-direction:column}
-.main{flex:1;min-width:0;padding:16px 16px 176px}  /* abajo: barra + botón flotante */
+.main{flex:1;min-width:0;padding:16px 16px calc(96px + env(safe-area-inset-bottom))}  /* abajo: la barra */
 .view{max-width:1120px;margin:0 auto}
 
 .topbar{display:flex;align-items:center;gap:12px;padding:max(10px,env(safe-area-inset-top)) 12px 0 16px}
 .topbar svg{flex:none}
 .topbar-name{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
 .topbar-name b{font-size:1rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.topbar-name small{font-size:.8rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topbar-name small{font-size:.8125rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sync{display:inline-flex;align-items:center;gap:6px;min-width:0}
+.sync svg{width:13px;height:13px;flex:none}
+.sync.is-offline,.sync.is-error{color:var(--warn)}
+.sync-retry{color:var(--brass);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.eye-btn[aria-pressed=true]{color:var(--brass)}
 .me-btn{flex:none;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;transition:background .2s}
 .me-btn:hover{background:var(--ink-3)}
 .me-btn[aria-pressed=true] .avatar-img{box-shadow:0 0 0 2px var(--ink-0),0 0 0 4px var(--brass)}
 .avatar-img{display:grid;place-items:center;border-radius:50%;object-fit:cover;font-weight:650;color:var(--brass-ink);flex:none}
 
-/* móvil: barra inferior tipo Android (4 destinos) + botón flotante abajo a la derecha */
+/* móvil: barra inferior con 4 destinos y «Registrar» en el centro, al alcance del pulgar. Sin menú lateral.
+   Presupuesto se abre desde Movimientos y Ajustes desde tu foto: la barra es igual en todas las pestañas. */
 .nav{
   position:fixed;left:0;right:0;bottom:0;z-index:40;
   display:flex;align-items:stretch;
-  padding:4px 8px max(6px,env(safe-area-inset-bottom));
-  background:color-mix(in srgb,var(--ink-1) 92%,transparent);
-  backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3);
+  padding:4px 6px max(6px,env(safe-area-inset-bottom));
+  background:var(--ink-1);
   border-top:1px solid var(--line);
 }
 .nav-brand,.nav-foot{display:none}
 .nav-item{
-  order:2;flex:1;min-width:0;min-height:60px;position:relative;z-index:1;
+  order:3;flex:1;min-width:0;min-height:60px;position:relative;z-index:1;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
   padding:4px 0;border-radius:14px;color:var(--muted);font-size:min(.75rem,12px);font-weight:600;   /* la barra no crece con la letra grande (como en iOS/Android): si no, las etiquetas se pisan */
   transition:color .25s var(--ease);user-select:none;-webkit-user-select:none;
 }
-.nav-ico{display:grid;place-items:center;width:56px;height:30px;border-radius:99px;transition:background .3s var(--ease),color .25s}
+.nav-item.first{order:1}
+.nav-ico{display:grid;place-items:center;width:52px;height:30px;border-radius:99px;transition:background .3s var(--ease),color .25s}
 .nav-item svg{width:22px;height:22px}
 .nav-lbl{white-space:nowrap}
 .only-wide{display:none}
 .nav-item:hover{color:var(--text)}
-.nav-item[aria-current=page]{color:var(--text)}
-.nav-item[aria-current=page] .nav-ico{background:color-mix(in srgb,var(--brass) 20%,transparent);color:var(--brass)}
+.nav-item[aria-current=page],.nav-item.also-current{color:var(--text)}
+.nav-item[aria-current=page] .nav-ico,.nav-item.also-current .nav-ico{background:color-mix(in srgb,var(--brass) 20%,transparent);color:var(--brass)}
 .nav-ind{display:none}
-.nav-add{position:absolute;right:16px;bottom:calc(100% + 14px);transition:transform .35s var(--snap)}
+.nav-add{order:2;flex:0 0 68px;display:grid;place-items:center}
 .nav-add button{
-  width:58px;height:58px;border-radius:18px;
-  background:linear-gradient(160deg,#f3c46a,#d9972f);color:var(--brass-ink);
+  width:56px;height:44px;border-radius:15px;
+  background:var(--brass);color:var(--brass-ink);
   display:grid;place-items:center;
-  box-shadow:0 12px 24px -10px rgba(0,0,0,.85),inset 0 1px 0 rgba(255,255,255,.45);
-  transition:transform .35s var(--snap),filter .2s;
+  transition:transform .3s var(--snap),filter .2s;
 }
-.nav-add button:hover{filter:brightness(1.05)}
+.nav-add button:hover{filter:brightness(1.06)}
 .nav-add button:active{transform:scale(.92)}
-.nav-add svg{width:26px;height:26px;stroke-width:2.4}
+.nav-add svg{width:24px;height:24px;stroke-width:2.4}
 .nav-add .nav-add-label{display:none}
-.app:has(.toast) .nav-add{transform:translateY(-64px)}   /* el aviso empuja el botón, como en Android */
 .nav-kbd{display:none}
-@media (min-width:1280px){.nav-kbd{display:block;font-size:10px;padding:0 6px;border:1px solid var(--line-2);border-radius:4px;color:color-mix(in srgb,var(--muted) 60%,transparent)}}
+@media (min-width:1280px){.nav-kbd{display:block;font-size:12px;line-height:1.5;padding:0 6px;border:1px solid var(--line-2);border-radius:4px;color:var(--muted)}}
+@media (max-width:639px){.wide-only{display:none!important}}
+@media (min-width:640px){.narrow-only{display:none!important}}
 
 /* tablet: riel de iconos con etiqueta */
 @media (min-width:640px){
@@ -186,18 +195,25 @@ h1,h2,h3{font-weight:600;letter-spacing:-.01em}
   }
   .nav-brand{display:flex;justify-content:center;margin-bottom:14px}
   .nav-brand span{display:none}
-  .nav-item{order:2;flex:0 0 auto;padding:8px 0;font-size:min(.7rem,11.2px)}
+  .nav-item,.nav-item.first{order:3;flex:0 0 auto;padding:8px 0;font-size:.75rem}
+  .nav-item.also-current:not([aria-current]){color:var(--muted)}
+  .nav-item.also-current:not([aria-current]) .nav-ico{background:none;color:inherit}
   .only-wide{display:flex}
-  .nav-add{position:static;order:1;margin-bottom:12px;transform:none!important}
-  .nav-add button{width:100%;height:52px;border-radius:16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
-  .nav-add button:hover{transform:translateY(-2px)}
+  .nav-add{order:1;flex:none;display:block;margin-bottom:12px}
+  .nav-add button{width:100%;height:52px;border-radius:16px}
   .main{padding:34px 28px 60px}
+  /* en el riel solo caben el ojo del modo discreto y el ícono de guardado (el texto queda para lectores de pantalla) */
+  .nav-foot{display:flex;flex-direction:column;align-items:center;gap:4px;order:20;margin-top:auto;padding-top:12px;border-top:1px solid var(--line)}
+  .nav-foot>span:first-child{display:none}
+  .nav-foot .sync{font-size:0;display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--muted)}
+  .nav-foot .sync svg{width:18px;height:18px}
+  .nav-foot .sync-retry{font-size:.75rem}
 }
 /* escritorio: barra lateral con etiquetas. Contraída (.mini) vuelve al riel de la tablet. El paso de una a otra lo anima
    foldNav (Nav.jsx) con transform y opacidad: animar el ancho rehace el diseño de toda la página en cada cuadro. */
 .nav .nav-fold{display:none}   /* .nav delante: .icon-btn, más abajo, la volvía a mostrar en la tablet */
 @media (min-width:1080px){
-  .nav .nav-fold{display:inline-grid;flex:none;width:36px;height:36px;margin:0 -6px 0 auto;border-radius:10px}
+  .nav .nav-fold{display:inline-grid;flex:none;width:44px;height:44px;margin:0 -10px 0 auto;border-radius:10px}
   .nav-fold svg{width:18px;height:18px}
   .nav.mini .nav-brand{flex-direction:column;align-items:center;gap:10px}
   .nav.mini .nav-fold{margin:0}
@@ -206,7 +222,7 @@ h1,h2,h3{font-weight:600;letter-spacing:-.01em}
      se desliza (sin desenfoque detrás: aquí la barra no tapa nada y desenfocar en cada cuadro es caro sin GPU) */
   .nav{background:none;backdrop-filter:none;-webkit-backdrop-filter:none;border-right:0}
   .nav::before{content:'';position:absolute;z-index:-1;top:0;right:0;bottom:0;width:256px;pointer-events:none;
-    background:color-mix(in srgb,var(--ink-1) 92%,transparent);border-right:1px solid var(--line)}
+    background:var(--ink-1);border-right:1px solid var(--line)}
   .nav-ghost{position:fixed;z-index:41;left:0;top:0;height:100dvh;overflow:hidden;pointer-events:none}
   .nav-ghost .nav{position:absolute;left:0;top:0}
   .nav-ghost .nav::before{display:none}
@@ -217,32 +233,38 @@ h1,h2,h3{font-weight:600;letter-spacing:-.01em}
   .nav:not(.mini) .nav-brand{justify-content:flex-start;gap:11px;align-items:center;padding:0 8px;margin-bottom:22px}
   .nav:not(.mini) .nav-brand span{display:flex;flex-direction:column;line-height:1.25}
   .nav-brand b{font-weight:600;font-size:.95rem}
-  .nav-brand small{color:var(--muted);font-size:.78rem}
+  .nav-brand small{color:var(--muted);font-size:.8125rem}
   .nav:not(.mini) .nav-item{flex-direction:row;justify-content:flex-start;gap:12px;padding:0 14px;min-height:46px;font-size:.9rem;font-weight:550}
   .nav:not(.mini) .nav-ico{width:auto;height:auto;background:none!important}
   .nav:not(.mini) .nav-item[aria-current=page] svg{color:var(--brass)}
-  .nav:not(.mini) .nav-item:not([aria-current]):hover{background:rgba(255,255,255,.04)}
+  .nav:not(.mini) .nav-item:not([aria-current]):hover{background:var(--ink-2)}
   .nav:not(.mini) .nav-lbl{flex:1;text-align:left}
   .nav:not(.mini) .nav-item svg{width:20px;height:20px}
   .nav:not(.mini) .nav-ind{
     display:block;position:absolute;z-index:0;left:0;top:0;pointer-events:none;
     width:var(--ind-w,0);height:var(--ind-h,0);border-radius:14px;opacity:var(--ind-o,1);
-    background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);
+    background:var(--ink-2);box-shadow:inset 0 0 0 1px var(--line-2);
     transform:translate(var(--ind-x,0px),var(--ind-y,0px));transition:transform .5s var(--snap),opacity .3s;
   }
   .nav-ind::before{content:'';position:absolute;left:0;top:50%;width:4px;height:22px;margin-top:-11px;border-radius:99px;background:var(--brass)}
   .nav:not(.mini) .nav-add button{display:flex;align-items:center;justify-content:center;gap:9px;font-weight:650;font-size:.9rem;height:48px}
   .nav:not(.mini) .nav-add svg{width:20px;height:20px}
   .nav:not(.mini) .nav-add .nav-add-label{display:inline;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* una línea: el alto no cambia entre pestañas */
-  .nav:not(.mini) .nav-foot{display:block;order:20;margin-top:auto;padding:16px 8px 0;border-top:1px solid var(--line)}
+  .nav:not(.mini) .nav-foot{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:2px 4px;order:20;margin-top:auto;padding:16px 0 0 8px;border-top:1px solid var(--line)}
+  .nav:not(.mini) .nav-foot>span:first-child{display:flex;flex-direction:column;min-width:0}
+  .nav:not(.mini) .nav-foot .sync{font-size:.8125rem;flex-direction:row}
   .nav-foot b{display:block;font-size:1.25rem;margin-top:2px}
-  .nav-foot small{color:var(--muted);font-size:.78rem}
+  .nav-foot small{color:var(--muted);font-size:.8125rem}
+  .nav-foot .eye-btn{margin:-8px -4px 0 0}
+  .nav-foot .sync{grid-column:1/-1;margin-top:10px;font-size:.8125rem;color:var(--muted)}
+  .nav-foot .sync.is-offline,.nav-foot .sync.is-error{color:var(--warn)}
+  .nav.mini .nav-foot .sync{font-size:0;margin-top:0}
   .main{padding:40px 40px 70px}
 }
 
 /* enlaces a las otras apps del mismo autor (en Ajustes) */
 .other-apps{width:100%;margin-top:18px;padding-top:14px;border-top:1px solid var(--line);text-align:left}
-.other-apps p{padding:0 8px;margin-bottom:6px;font-size:12px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.other-apps p{padding:0 8px;margin-bottom:6px;font-size:.8125rem;font-weight:600;color:var(--muted)}
 .other-apps ul{list-style:none}
 .other-apps a{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px;border-radius:12px;color:var(--text);text-decoration:none;transition:background-color .2s}
 .other-apps a:hover{background:rgba(255,255,255,.05)}
@@ -255,7 +277,7 @@ h1,h2,h3{font-weight:600;letter-spacing:-.01em}
 
 /* ─── CABECERA DE VISTA ────────────────────────────────────────────────────── */
 .pagehead{display:flex;align-items:flex-end;gap:14px 20px;flex-wrap:wrap;margin:6px 0 22px}
-.pagehead h1{font-family:var(--sans);font-weight:600;font-size:clamp(1.5rem,4.5vw,2rem);line-height:1.02;letter-spacing:-.03em}
+.pagehead h1{font-family:var(--sans);font-weight:600;font-size:clamp(1.75rem,5vw,2.25rem);line-height:1.05;letter-spacing:-.03em}
 .pagehead p{color:var(--text-2);margin-top:6px;max-width:46ch}
 .pagehead .spacer{flex:1}
 .monthsw{display:inline-flex;align-items:center;gap:2px;max-width:100%;background:var(--ink-1);border:1px solid var(--line);border-radius:99px;padding:3px}
@@ -268,23 +290,18 @@ h1,h2,h3{font-weight:600;letter-spacing:-.01em}
 .panel{
   background:var(--ink-1);
   border:1px solid var(--line);border-radius:var(--r);padding:20px;position:relative;min-width:0;
-  box-shadow:0 1px 0 rgba(255,255,255,.035) inset;
 }
 .panel-h{display:flex;align-items:center;gap:2px 12px;flex-wrap:wrap;margin-bottom:16px}
-.panel-h h3{font-size:1.08rem;order:1}
+.panel-h :is(h2,h3){font-size:1.125rem;order:1}
 .panel-h .spacer{flex:1;order:2}
-.panel-h>:not(h3):not(p):not(.spacer){order:3}
+.panel-h>:not(h2):not(h3):not(p):not(.spacer){order:3}
 .panel-h p{order:4;flex:0 0 100%;color:var(--text-2);font-size:.88rem}
 .panel-h>.panel-opts{order:5;margin-right:-8px}   /* botón de opciones junto a la descripción */
 .panel-h:has(>.panel-opts) p{flex:1 1 calc(100% - 64px);min-width:0}
 .grid{display:grid;gap:16px;margin-bottom:16px}
 @media (min-width:900px){
   .grid.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .grid.g21{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
-  .grid.g12{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}
-  .grid.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
-@media (min-width:640px) and (max-width:899px){ .grid.g3{grid-template-columns:repeat(3,minmax(0,1fr))} }
 
 /* libro mayor: filas con puntos guía */
 .ledger{display:flex;flex-direction:column;gap:11px}
@@ -296,8 +313,8 @@ h1,h2,h3{font-weight:600;letter-spacing:-.01em}
 .hero-num{font-size:clamp(2.2rem,7vw,3.2rem);line-height:1;margin:6px 0 20px}
 .delta{display:inline-flex;align-items:center;gap:4px;font-size:.8rem;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--ink-2);color:var(--text-2)}
 .delta svg{width:13px;height:13px}
-.delta.good{color:var(--income);background:color-mix(in srgb,var(--income) 12%,transparent)}
-.delta.bad{color:var(--expense);background:color-mix(in srgb,var(--expense) 12%,transparent)}
+.delta.good{color:var(--good);background:color-mix(in srgb,var(--good) 12%,transparent)}
+.delta.bad{color:var(--alert);background:color-mix(in srgb,var(--alert) 12%,transparent)}
 
 /* ─── BOTONES Y CONTROLES ──────────────────────────────────────────────────── */
 .btn{
@@ -306,34 +323,36 @@ h1,h2,h3{font-weight:600;letter-spacing:-.01em}
 }
 .btn svg{width:18px;height:18px}
 .btn:active{transform:scale(.96)}
-.btn-brass{background:linear-gradient(180deg,#f0be5f,#dba03a);color:var(--brass-ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
-.btn-brass:hover{filter:brightness(1.05)}
+.btn-brass{background:var(--brass);color:var(--brass-ink)}
+.btn-brass:hover{filter:brightness(1.06)}
 .btn-ghost{border:1px solid var(--line-2);color:var(--text)}
 .btn-ghost:hover{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 7%,transparent)}
-.btn-danger{color:var(--expense);border:1px solid color-mix(in srgb,var(--expense) 35%,transparent)}
-.btn-danger:hover{background:color-mix(in srgb,var(--expense) 10%,transparent)}
-.btn-sm{min-height:38px;padding:0 14px;font-size:.86rem;border-radius:10px}
+.btn-danger{color:var(--alert);border:1px solid color-mix(in srgb,var(--alert) 45%,transparent)}
+.btn-danger:hover{background:color-mix(in srgb,var(--alert) 10%,transparent)}
+.btn-sm{min-height:44px;padding:0 14px;font-size:.86rem;border-radius:10px}
 .btn:disabled{opacity:.4;pointer-events:none}
 .icon-btn{width:44px;height:44px;flex:none;border-radius:11px;display:inline-grid;place-items:center;color:var(--muted);transition:background .2s,color .2s,transform .3s var(--snap)}
 .icon-btn svg{width:18px;height:18px}
 .icon-btn:hover{background:var(--ink-3);color:var(--text)}
 .icon-btn:active{transform:scale(.9)}
-.icon-btn.danger:hover{color:var(--expense);background:color-mix(in srgb,var(--expense) 12%,transparent)}
+.icon-btn.danger:hover{color:var(--alert);background:color-mix(in srgb,var(--alert) 12%,transparent)}
 .icon-btn:disabled{opacity:.3;pointer-events:none}
 
 .seg{display:inline-flex;padding:3px;background:var(--ink-2);border:1px solid var(--line);border-radius:12px;gap:2px;position:relative}
-.seg button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 14px;border-radius:9px;font-size:.9rem;font-weight:600;color:var(--muted);transition:scale .22s var(--snap)}
+.seg button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 14px;border-radius:9px;font-size:.9rem;font-weight:600;color:var(--muted);transition:scale .22s var(--snap)}
 .seg button:hover{color:var(--text)}
 .seg button svg{width:16px;height:16px}
 .seg button[aria-pressed=true]{background:var(--ink-0);color:var(--text);box-shadow:0 0 0 1px var(--line-2)}
-.seg.full{display:flex}.seg.full button{flex:1}
-.seg button.inc[aria-pressed=true]{color:var(--income)}
-.seg button.exp[aria-pressed=true]{color:var(--expense)}
+.seg.full{display:flex}.seg.full button{flex:1 1 0;min-width:0}
+/* con 4 opciones en un celular angosto el ícono sobra: el texto entra sin cortarse */
+@media (max-width:420px){.seg.full:has(>button:nth-child(4)) button{padding:0 6px;font-size:.84rem}.seg.full:has(>button:nth-child(4)) button svg{display:none}}
+.seg button.inc[aria-pressed=true]{color:var(--text)}
+.seg button:is(.exp,.card)[aria-pressed=true]{color:var(--brass)}
 
 .chips{display:flex;gap:7px;overflow-x:auto;padding:2px 2px 8px;margin:0 -2px;scrollbar-width:none;mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
 .chips::-webkit-scrollbar{display:none}
 .chip{
-  flex:none;display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 14px;border-radius:99px;
+  flex:none;display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 14px;border-radius:99px;
   border:1px solid var(--line);color:var(--text-2);font-size:.9rem;font-weight:550;white-space:nowrap;
   transition:transform .25s var(--snap);
 }
@@ -344,14 +363,11 @@ h1,h2,h3{font-weight:600;letter-spacing:-.01em}
 .chip[aria-pressed=true]{background:color-mix(in srgb,var(--brass) 13%,transparent);border-color:color-mix(in srgb,var(--brass) 45%,transparent);color:var(--brass)}
 .chip .dot{width:9px;height:9px;border-radius:50%;flex:none}
 .chip svg{width:16px;height:16px}
-.chip-bal{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px;border-radius:99px;background:var(--ink-1);border:1px solid var(--line);font-weight:650;font-size:.84rem}
-.tag{display:inline-flex;align-items:center;gap:5px;min-height:24px;padding:0 9px;border-radius:99px;font-size:.78rem;font-weight:650;white-space:nowrap}
-.tag svg{width:11px;height:11px}
 
 /* pestañas segmentadas: cambian de vista sin salir de la pantalla */
 .tabs{position:relative;display:flex;gap:2px;padding:4px;margin-bottom:16px;background:var(--ink-2);border:1px solid var(--line);border-radius:14px;overflow-x:auto;scrollbar-width:none}
 .tabs::-webkit-scrollbar{display:none}
-.tabs button{flex:1 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:0 10px;border-radius:10px;font-size:.92rem;font-weight:600;color:var(--muted);white-space:nowrap;transition:color .2s,background .25s var(--ease),scale .22s var(--snap)}
+.tabs button{flex:1 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 10px;border-radius:10px;font-size:.92rem;font-weight:600;color:var(--muted);white-space:nowrap;transition:color .2s,background .25s var(--ease),scale .22s var(--snap)}
 .tabs button svg{width:17px;height:17px}
 .tabs button:hover{color:var(--text)}
 .tabs button[aria-selected=true]{background:var(--ink-0);color:var(--text);box-shadow:0 0 0 1px var(--line-2)}
@@ -382,14 +398,14 @@ h1,h2,h3{font-weight:600;letter-spacing:-.01em}
 textarea.input{height:auto;min-height:76px;padding:12px 14px;resize:vertical}
 .input:hover{border-color:var(--line-2)}
 .input:focus{border-color:var(--brass);box-shadow:0 0 0 4px color-mix(in srgb,var(--brass) 14%,transparent)}
-.input::placeholder{color:#656b76}
+.input::placeholder{color:#968a73}
 select.input{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238c919b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:38px}
 select.input option{background:var(--ink-2)}
 input[type=date].input{color-scheme:dark}
 .money{position:relative}
 .money span{position:absolute;left:16px;top:50%;transform:translateY(-50%);font-family:var(--mono);font-size:1.6rem;color:var(--muted);pointer-events:none}
 .money .input{height:64px;padding-left:38px;font-family:var(--mono);font-size:2rem;letter-spacing:-.02em;font-variant-numeric:lining-nums}
-.err{color:var(--expense);font-size:.9rem;display:flex;gap:6px;align-items:center}
+.err{color:var(--alert);font-size:.9rem;display:flex;gap:6px;align-items:center}
 .swatches{display:flex;flex-wrap:wrap;gap:9px}
 .swatch{width:40px;height:40px;border-radius:50%;border:2px solid transparent;box-shadow:0 0 0 2px var(--ink-1);transition:transform .3s var(--snap)}
 .swatch:hover{transform:scale(1.15)}
@@ -407,11 +423,11 @@ input[type=date].input{color-scheme:dark}
 dialog.sheet{
   margin:auto auto 0;width:100%;max-width:none;max-height:92dvh;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line-2);border-bottom:0;
   border-radius:26px 26px 0 0;background:var(--ink-1);color:var(--text);padding:0;
-  box-shadow:0 -30px 80px -20px rgba(0,0,0,.8);
+
 }
 .sheet-in{padding:0 20px}
 dialog.sheet[open]{animation:sheetUp .45s var(--ease)}
-dialog.sheet::backdrop{background:rgba(5,6,8,.74)}   /* sin desenfoque ni fundido: sin aceleración por GPU el desenfoque de pantalla completa
+dialog.sheet::backdrop{background:rgba(10,7,2,.74)}   /* sin desenfoque ni fundido: sin aceleración por GPU el desenfoque de pantalla completa
    costaba ~70 ms por cuadro y trababa todo lo que se mueve en la hoja (la píldora, al elegir una opción). Fondo más oscuro en su lugar. */
 .sheet-top{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:8px 0 14px;touch-action:none;cursor:grab}
 .sheet .grab{grid-column:1/-1;width:44px;height:5px;border-radius:9px;background:var(--line-2);margin:0 auto 6px}
@@ -432,10 +448,19 @@ dialog.sheet::backdrop{background:rgba(5,6,8,.74)}   /* sin desenfoque ni fundid
   dialog.sheet[open]{animation:sheetIn .4s var(--ease)}
   .sheet .grab{display:none}
 }
+/* PC ancho: el formulario es un panel a la derecha y la lista sigue a la vista detrás (maestro-detalle) */
+@keyframes sheetSide{from{transform:translateX(100%)}to{transform:none}}
+@media (min-width:1080px){
+  dialog.sheet{margin:0 0 0 auto;width:460px;max-width:460px;height:100dvh;max-height:100dvh;border:0;border-left:1px solid var(--line-2);border-radius:0;display:none;flex-direction:column}
+  dialog.sheet[open]{display:flex;animation:sheetSide .35s var(--ease)}
+  dialog.sheet::backdrop{background:rgba(10,7,2,.45)}
+  .sheet-in{flex:1;display:flex;flex-direction:column}
+  .sheet .actions{margin-top:auto}
+}
 
 /* ─── AVISOS ───────────────────────────────────────────────────────────────── */
 .toasts{position:fixed;z-index:80;left:0;right:0;bottom:calc(84px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;padding:0 16px}
-.toast{pointer-events:auto;display:flex;align-items:center;gap:14px;max-width:440px;width:100%;min-height:52px;padding:6px 8px 6px 16px;border-radius:14px;background:var(--ink-3);border:1px solid var(--line-2);box-shadow:0 18px 40px -12px rgba(0,0,0,.8);animation:toastIn .45s var(--snap);font-size:.95rem}
+.toast{pointer-events:auto;display:flex;align-items:center;gap:14px;max-width:440px;width:100%;min-height:52px;padding:6px 8px 6px 16px;border-radius:14px;background:var(--ink-3);border:1px solid var(--line-2);animation:toastIn .45s var(--snap);font-size:.95rem}
 .toast button{margin-left:auto;flex:none;display:inline-flex;align-items:center;gap:6px;min-height:44px;color:var(--brass);font-weight:700;padding:0 12px;border-radius:10px}
 .toast button svg{width:16px;height:16px}
 .toast button:hover{background:color-mix(in srgb,var(--brass) 12%,transparent)}
@@ -444,7 +469,7 @@ dialog.sheet::backdrop{background:rgba(5,6,8,.74)}   /* sin desenfoque ni fundid
 
 /* ─── ESTADOS VACÍOS ───────────────────────────────────────────────────────── */
 .empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:30px 12px;color:var(--text-2)}
-.empty .art{width:60px;height:60px;border-radius:18px;display:grid;place-items:center;background:var(--ink-2);border:1px dashed var(--line-2);color:var(--brass)}
+.empty .art{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;background:var(--ink-2);border:1px solid var(--line-2);color:var(--brass)}
 .empty .art svg{width:28px;height:28px}
 .empty b{color:var(--text);font-size:1.08rem}
 .empty p{max-width:36ch;font-size:.95rem}
@@ -467,10 +492,13 @@ dialog.sheet::backdrop{background:rgba(5,6,8,.74)}   /* sin desenfoque ni fundid
 .signin-brand{display:flex;align-items:center;gap:11px}
 .signin-brand span{display:flex;flex-direction:column;line-height:1.25}
 .signin-brand b{font-weight:600}
-.signin-brand small{color:var(--muted);font-size:.75rem}
+.signin-brand small{color:var(--muted);font-size:.8125rem}
 .pw{position:relative;display:block}
 .pw .input{padding-right:76px}
-.pw-toggle{position:absolute;right:6px;top:50%;transform:translateY(-50%);height:36px;padding:0 12px;border-radius:9px;font-size:.78rem;color:var(--muted)}
+.signin-link{align-self:flex-start;min-height:44px;padding:0;color:var(--brass);font-weight:600;font-size:.9rem;text-decoration:underline;text-underline-offset:3px}
+.signin-legal{font-size:.8125rem;margin-top:14px;color:var(--muted)}
+.signin-legal a{color:var(--text-2)}
+.pw-toggle{position:absolute;right:2px;top:50%;transform:translateY(-50%);height:44px;min-width:44px;padding:0 12px;border-radius:9px;font-size:.8125rem;color:var(--muted)}
 .pw-toggle:hover{color:var(--text)}
 
 /* el recibo: papel oscuro con borde dentado abajo */
@@ -478,7 +506,8 @@ dialog.sheet::backdrop{background:rgba(5,6,8,.74)}   /* sin desenfoque ni fundid
   -webkit-mask:linear-gradient(#000 0 0) top/100% calc(100% - 10px) no-repeat,conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/16px 10px repeat-x;
           mask:linear-gradient(#000 0 0) top/100% calc(100% - 10px) no-repeat,conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/16px 10px repeat-x}
 .receipt.compact{margin:4px 0 6px;padding:12px 14px 18px}
-.receipt-h{display:flex;justify-content:space-between;font-size:.7rem;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);padding-bottom:10px;margin-bottom:12px;border-bottom:1px dashed var(--line-2)}
+.receipt-h{display:flex;justify-content:space-between;font-size:.8125rem;font-weight:600;
+color:var(--muted);padding-bottom:10px;margin-bottom:12px;border-bottom:1px dashed var(--line-2)}
 .receipt .lrow{font-size:.85rem;margin-bottom:9px}
 .receipt.compact .lrow{font-size:.8rem;margin-bottom:6px}
 .receipt-row{animation:print .5s var(--ease) both}
@@ -489,6 +518,6 @@ dialog.sheet::backdrop{background:rgba(5,6,8,.74)}   /* sin desenfoque ni fundid
   .signin-show{display:flex;flex-direction:column;justify-content:space-between;gap:32px;padding:44px 52px;border-right:1px solid var(--line)}
   .signin-show h2{font-size:clamp(2.2rem,3.4vw,3rem);line-height:1.08;letter-spacing:-.03em;font-weight:600}
   .signin-show p{margin-top:14px;max-width:44ch}
-  .signin-show>small{font-size:.75rem}
+  .signin-show>small{font-size:.8125rem}
   .signin-card .receipt.compact,.only-narrow{display:none}
 }

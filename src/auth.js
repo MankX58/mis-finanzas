@@ -10,12 +10,12 @@ export class Unauthorized extends Error {}
 
 /** Cierra sesión y comprueba que de verdad se cerró; si la cookie sobrevivió, se lo pide directo a Neon. Siempre recarga. */
 export async function signOutHard() {
-  try { await authClient.signOut() } catch {}
+  try { await authClient.signOut() } catch { /* se comprueba abajo */ }
   try {
     const r = await fetch(`${BASE}/get-session?disableCookieCache=true`, { credentials: 'include', cache: 'no-store' })
     const d = r.ok ? await r.json().catch(() => null) : null
     if (d?.session) await fetch(`${BASE}/sign-out`, { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: '{}' })
-  } catch {}
+  } catch { /* sin red: igual se recarga y la app pide entrar */ }
   window.location.replace('/') // recarga completa: sin caché de sesión en memoria
 }
 
@@ -58,4 +58,10 @@ export async function loadState() {
 export async function saveState(state) {
   const res = await api('PUT', JSON.stringify(state))
   if (!res.ok) throw new Error('No se pudo guardar')
+}
+
+/** Borra en el servidor tus datos y tu cuenta (Ajustes → Privacidad y datos). */
+export async function deleteAccount() {
+  const res = await api('DELETE')
+  if (!res.ok) throw new Error('No se pudo borrar')
 }

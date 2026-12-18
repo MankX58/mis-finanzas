@@ -44,7 +44,7 @@ export default function CardCharts({ card, cardTx, co, cut, onPickCut, getCat, o
   const [whose, setWhoseState] = useState(() => ld('mf_tarjeta_torta', 'own'))
   const setWhose = v => { setWhoseState(v); setActive(null); sv('mf_tarjeta_torta', v) }
   const W = WHOSE.find(o => o.value === whose) || WHOSE[0]
-  const cyc = co.cycles[cut] || { own: 0, ext: 0, items: [] }
+  const cyc = useMemo(() => co.cycles[cut] || { own: 0, ext: 0, items: [] }, [co, cut])
   const start = cycleStart(cut, card.cutDay), pay = payDateOf(cut, card.payDay)
   const range = `${dayShort(start)} – ${dayShort(cut)}`
 

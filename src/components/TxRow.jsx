@@ -1,6 +1,6 @@
 import { ArrowDownRight, ArrowUpRight, ArrowLeftRight, Check, Pencil, Trash2 } from 'lucide-react'
 import { memo } from 'react'
-import { fmt, hexAlpha } from '../finance'
+import { fmt } from '../finance'
 
 // memo: al cargar más filas en Movimientos, las que ya están no se vuelven a dibujar.
 export default memo(TxRow)
@@ -17,12 +17,13 @@ function TxRow({ tx, cat, account, onEdit, onDelete, onSettle, i = 0, anim = tru
   return (
     <div className={anim ? 'txrow rise' : 'txrow'} style={anim ? { '--i': Math.min(i, 8) * .5 } : undefined}>
       <button className="txrow-main" onClick={() => onEdit(tx.id)} aria-label={`${inc ? 'Ingreso' : 'Gasto'}: ${tx.note || cat.name}, ${inc ? '+' : '−'}${fmt(tx.amount)}, ${meta}. Editar`}>
-        <span className="txrow-ico" style={{ background: hexAlpha(cat.color, .16), color: cat.color }} aria-hidden="true"><Icon /></span>
+        <span className={`txrow-ico ${tx.who ? 'is-ext' : inc ? 'is-in' : 'is-out'}`} aria-hidden="true"><Icon /></span>
         <span className="txrow-info">
           <span className="txrow-name">{tx.note || cat.name}</span>
           <span className="txrow-meta"><i className="dot" style={{ background: tx.who ? 'var(--ext)' : cat.color }} aria-hidden="true" /><span>{meta}</span>{extra}</span>
         </span>
-        <span className={`txrow-amt num ${inc ? 'pos' : ''} ${tx.who && tx.settled ? 'muted done' : ''}`}>{inc ? '+' : '−'}{fmt(tx.amount)}</span>
+        <span className={`txrow-amt num ${inc ? 'pos' : tx.who ? 'ext' : 'out'} ${tx.who && tx.settled ? 'muted done' : ''}`}>{inc ? '+' : '−'}{fmt(tx.amount)}</span>
+
       </button>
       {onDelete && (
         <span className="txrow-act">

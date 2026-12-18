@@ -2,13 +2,16 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import SignIn from './SignIn'
 import { WifiOff } from 'lucide-react'
 import { Brand, Empty } from './components/ui'
-import { authClient, loadState, saveState, signOutHard, Unauthorized } from './auth'
-import { DEFAULT_CATS, ld, sv } from './finance'
+import { authClient, deleteAccount, loadState, saveState, signOutHard, Unauthorized } from './auth'
+import { DEFAULT_CATS, fixCats, ld, sv } from './finance'
 
 // Todo usuario nuevo empieza desde cero.
 const EMPTY = { tx: [], budgets: [], cats: DEFAULT_CATS, card: null, cardTx: [], cardPaid: {}, owedArchived: {}, accounts: [], transfers: [] }
 
 const VERIFIER = 'neon_auth_session_verifier'   // lo pone Neon en la dirección al volver de Google
+// Quién usó la app por última vez en este navegador: solo id y nombre (sin correo ni foto). Sirve para abrir sin
+// conexión con la copia guardada; se borra al cerrar sesión.
+const LAST = 'mf_last_user'
 const Splash = () => <div className="splash"><Brand size={44} /></div>
 
 // La app va en su propio archivo: la pantalla de entrada no espera a bajarla. Empieza a bajar ya, en paralelo
@@ -38,6 +41,16 @@ export default function Root() {
     const t = setTimeout(refetch, tries.current * 1000)
     return () => clearTimeout(t)
   }, [failed, error]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (uid) sv(LAST, { id: uid, name: data.user.name || '' }) }, [uid]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Al volver la conexión se revisa la sesión otra vez (sin esto, la app sin conexión se quedaría así)
+  useEffect(() => {
+    const on = () => { tries.current = 0; refetch() }
+    addEventListener('online', on)
+    return () => removeEventListener('online', on)
+  }, [refetch])
+  const last = failed && tries.current >= 3 ? ld(LAST, null) : null
+  // Sin red pero con datos guardados aquí: abre con ellos; lo que anotes se sube cuando vuelva la conexión.
+  if (last?.id && ld(`mf:${last.id}`, null)) return <UserApp key={last.id} uid={last.id} user={{ id: last.id, name: last.name }} />
   if (failed && tries.current >= 3) return (
     <div className="splash">
       <Empty Icon={WifiOff} title="No pudimos conectarnos" action={<button className="btn btn-brass" onClick={() => { tries.current = 0; refetch() }}>Reintentar</button>}>No se pudo revisar tu sesión. Mira si tienes internet y vuelve a intentar.</Empty>
@@ -53,35 +66,44 @@ function UserApp({ uid, user }) {
   const cacheKey = `mf:${uid}`, pendingKey = `mf:pending:${uid}`
   const [initial, setInitial] = useState(null)
   const [rev, setRev] = useState(0) // sube cuando llegan datos de otro dispositivo → App se remonta con ellos
+  const [sync, setSync] = useState('saved')   // saved · saving · offline · error: se muestra arriba (móvil) o en la barra (PC)
   const timer = useRef(0), latest = useRef(null)
   const pending = () => ld(pendingKey, false)
 
+  // En la consola nunca va el error con su contenido: podría llevar montos o notas de la persona.
   const push = async () => {
     clearTimeout(timer.current)
     if (!latest.current) return
-    try { await saveState(latest.current); localStorage.removeItem(pendingKey) } catch (e) {
+    setSync('saving')
+    try { await saveState(latest.current); localStorage.removeItem(pendingKey); setSync('saved') } catch (e) {
       if (e instanceof Unauthorized) return signOutHard() // lo pendiente queda en este dispositivo para el próximo inicio
-      console.error('[finanzas] no se pudo guardar:', e)
+      setSync(navigator.onLine ? 'error' : 'offline')
+      console.warn('[finanzas] no se pudo guardar; queda pendiente en este dispositivo')
     }
   }
 
   // Trae lo del servidor; si difiere de lo local (cambios de otro dispositivo), lo aplica.
+  // Con una hoja abierta no: remontar la app cerraría lo que estás escribiendo. Se revisa en la próxima vuelta.
+  const editing = () => !!document.querySelector('dialog[open]')
   const pull = async () => {
-    if (pending()) return
+    if (pending() || editing()) return
     try {
       const remote = await loadState()
-      if (pending()) return // se editó mientras cargaba
+      if (pending() || editing()) return // se editó mientras cargaba
       const s = { ...EMPTY, ...(remote || {}) }
+      s.cats = fixCats(s.cats)
       if (JSON.stringify(s) !== JSON.stringify(ld(cacheKey, null))) { sv(cacheKey, s); setInitial(s); setRev(r => r + 1) }
+      setSync('saved')
     } catch (e) {
       if (e instanceof Unauthorized) return signOutHard()
-      console.error('[finanzas] no se pudo cargar:', e)
+      if (!navigator.onLine) setSync('offline')
+      console.warn('[finanzas] no se pudo cargar')
     }
   }
 
   useEffect(() => {
     const local = ld(cacheKey, null)
-    if (local) setInitial(local) // muestra la caché al instante
+    if (local) setInitial({ ...local, cats: fixCats(local.cats) }) // muestra la caché al instante
     if (local && pending()) { latest.current = local; push() } // cambios sin sincronizar ganan
     else pull().finally(() => setInitial(i => i || EMPTY))
     const onVis = () => {
@@ -91,22 +113,42 @@ function UserApp({ uid, user }) {
     const onShow = e => { if (e.persisted) window.location.reload() } // volver con «atrás» tras cerrar sesión no muestra la app cacheada
     document.addEventListener('visibilitychange', onVis)
     window.addEventListener('pageshow', onShow)
+    const onOffline = () => setSync('offline')
     window.addEventListener('online', onVis)
-    return () => { window.removeEventListener('online', onVis); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('pageshow', onShow) }
+    window.addEventListener('offline', onOffline)
+    if (!navigator.onLine) setSync('offline')
+    return () => { window.removeEventListener('online', onVis); window.removeEventListener('offline', onOffline); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('pageshow', onShow) }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const onChange = s => {
     latest.current = s
     sv(cacheKey, s); sv(pendingKey, true)
+    setSync(navigator.onLine ? 'saving' : 'offline')
     clearTimeout(timer.current)
     timer.current = setTimeout(push, 800)
   }
 
-  const onSignOut = async () => {
+  // Salir de forma segura: si quedó algo sin subir, Ajustes pregunta qué hacer (keep: true lo guarda aquí para la
+  // próxima vez, false lo borra de este navegador). Sin respuesta todavía, devuelve 'pending'.
+  const onSignOut = async keep => {
     await push()
-    if (!ld(pendingKey, false)) localStorage.removeItem(cacheKey) // conserva lo no sincronizado para el próximo inicio
+    const left = ld(pendingKey, false)
+    if (left && keep === undefined) return 'pending'
+    if (!left || keep === false) { localStorage.removeItem(cacheKey); localStorage.removeItem(pendingKey) }
+    localStorage.removeItem(LAST)
     await signOutHard()
   }
 
-  return initial ? <Suspense fallback={<Splash />}><App key={rev} user={user} initial={initial} onChange={onChange} onSignOut={onSignOut} /></Suspense> : <Splash />
+  // Borrar todo: primero el servidor (si falla, aquí no se toca nada); luego lo de este navegador y la sesión.
+  const onDeleteAccount = async () => {
+    clearTimeout(timer.current); latest.current = null
+    await deleteAccount()
+    for (const k of Object.keys(localStorage)) if (k.startsWith('mf')) localStorage.removeItem(k)
+    await signOutHard()
+  }
+
+  return initial
+    ? <Suspense fallback={<Splash />}><App key={rev} user={user} initial={initial} onChange={onChange} onSignOut={onSignOut} onDeleteAccount={onDeleteAccount} sync={sync} onRetry={push} /></Suspense>
+    : <Splash />
+
 }

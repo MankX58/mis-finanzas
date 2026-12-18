@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { X } from 'lucide-react'
-import { fmt } from '../finance'
+import { CloudCheck, CloudOff, Eye, EyeOff, LoaderCircle, TriangleAlert, X } from 'lucide-react'
+import { fmt, isHidden } from '../finance'
 
 const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -29,10 +29,11 @@ export function Avatar({ user, size = 36 }) {
     : <span className="avatar-img grad-brass" style={s} aria-hidden="true">{(user.name || user.email || '?').trim().charAt(0).toUpperCase()}</span>
 }
 
-/** Número que "rueda" hasta su nuevo valor (easeOutQuart). */
+/** Número que "rueda" hasta su nuevo valor (easeOutQuart). Al entrar a la pantalla ya está quieto en su valor:
+ *  solo se mueve cuando cambia por algo que hiciste, que es cuando el movimiento dice algo. */
 export function useCountUp(target, ms = 900) {
-  const [v, setV] = useState(reduced() ? target : 0)
-  const from = useRef(reduced() ? target : 0)
+  const [v, setV] = useState(target)
+  const from = useRef(target)
   useEffect(() => {
     if (reduced()) { setV(target); from.current = target; return }
     const a = from.current, t0 = performance.now()
@@ -56,9 +57,38 @@ export function Money({ value, signed = false, className = '' }) {
   const prev = useRef(value)
   const [tick, setTick] = useState(0)
   useEffect(() => { if (prev.current !== value) { prev.current = value; setTick(t => t + 1) } }, [value])
+  if (isHidden()) return <span className={`num ${className}`}>{fmt(0)}</span>   // modo discreto: ni el signo se ve
   const sign = v < -0.5 ? '−' : signed && v > 0.5 ? '+' : ''
   return <span key={tick} className={`num ${tick ? 'just-changed' : ''} ${className}`}>{sign}{fmt(v)}</span>
 }
+
+/** Modo discreto: oculta todas las cifras de la app ($ •••••). Atajo H en el teclado. */
+export function EyeButton({ hidden, onToggle }) {
+  return (
+    <button type="button" className="icon-btn eye-btn" onClick={onToggle} aria-pressed={hidden} aria-keyshortcuts="H"
+      aria-label={hidden ? 'Mostrar las cifras' : 'Ocultar las cifras'} title={`${hidden ? 'Mostrar' : 'Ocultar'} las cifras  H`}>
+      {hidden ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+    </button>
+  )
+}
+
+const SYNC = {
+  saved:   { Icon: CloudCheck, text: 'Todo guardado' },
+  saving:  { Icon: LoaderCircle, text: 'Guardando…' },
+  offline: { Icon: CloudOff, text: 'Sin internet: se guarda al volver' },
+  error:   { Icon: TriangleAlert, text: 'No se pudo guardar' },
+}
+/** Si lo que anotaste ya está en la nube. Con error, se puede reintentar ahí mismo. */
+export function SyncStatus({ sync, onRetry }) {
+  const { Icon, text } = SYNC[sync] || SYNC.saved
+  return (
+    <span className={`sync is-${sync}`} role="status">
+      <Icon aria-hidden="true" />{text}
+      {sync === 'error' && <button type="button" className="sync-retry" onClick={onRetry}>Reintentar</button>}
+    </span>
+  )
+}
+
 
 /** Hoja modal nativa (<dialog>): foco atrapado y Esc gratis. Hijos solo montados al abrir → formularios frescos.
  *  En móvil se cierra arrastrándola hacia abajo, y el botón Atrás (Android/navegador) la cierra en vez de salir. */

@@ -254,3 +254,34 @@ console.log('check-finance: gráficas de la tarjeta ok')
   assert.deepEqual([d.cats, d.people], [[['comida', 100]], [['Ana', 100]]])
 }
 console.log('check-finance: exportar la tarjeta ok')
+
+// ─── libre al día: día de pago, cuotas antes del ingreso, tarjeta y metas
+{
+  const { guessPayday, nextPayday, freeToSpend, totalOf, accountBalances, fmt, setHidden, MASK } = await import('../src/finance.js')
+  const t = '2026-12-16'
+  const sal = (date, amount = 2000000) => ({ type: 'income', amount, date, category: 'salary' })
+  const tx = [sal('2026-10-30'), sal('2026-11-30'), { type: 'income', amount: 90000, date: '2026-12-05', category: 'extra' }, { type: 'expense', amount: 500000, date: '2026-12-02', category: 'comida' }]
+  assert.equal(guessPayday(tx, t), 30)                                   // se repite en dos meses
+  assert.equal(guessPayday([sal('2026-12-01')], t), null)                // una sola vez no es patrón
+  assert.deepEqual(nextPayday(tx, {}, t), { date: '2026-12-30', source: 'auto', day: 30 })
+  assert.equal(nextPayday([], {}, t).date, '2026-12-31')                 // sin patrón: fin de mes
+  assert.equal(nextPayday([], {}, t).source, 'month')
+  assert.equal(nextPayday([], { mode: 'day', day: 5 }, t).date, '2027-01-05')
+  assert.equal(nextPayday([], { mode: 'quincena' }, '2026-12-15').date, '2026-12-31')   // el mismo día de pago ya no cuenta
+  assert.equal(nextPayday([], { mode: 'quincena' }, '2027-02-20').date, '2027-02-28')
+  // saldo inicial de las cuentas sí cuenta en lo que tienes
+  const bal = accountBalances([{ id: 'a', initial: 600000 }], tx, [])
+  assert.equal(totalOf(bal), 600000 + 4090000 - 500000)
+  const card = { cutDay: 22, payDay: 14 }
+  const cardTx = [{ id: '1', amount: 100000, date: '2026-12-10' }, { id: '2', amount: 70000, date: '2026-12-11', who: 'Ana' }]   // lo de Ana no resta
+  const debts = [{ id: 'd1', amount: 900000, quota: 150000, day: 20, date: '2026-01-01' }, { id: 'd2', amount: 300000, quota: 50000, day: 5, date: '2026-01-01' }]
+  const goals = [{ id: 'g', saved: 200000 }]
+  const f = freeToSpend({ total: 3000000, tx, card, cardTx, cardPaid: {}, debts, goals }, t)
+  assert.deepEqual([f.cardOwn, f.quotas, f.saved, f.free, f.days], [100000, 200000, 200000, 2500000, 14])   // la cuota del 20 y la atrasada del 5 dic
+  assert.equal(f.perDay, Math.round(2500000 / 14))
+  const later = freeToSpend({ total: 0, tx: [], debts: [{ id: 'd', amount: 900000, quota: 150000, day: 10, date: '2026-12-12' }], pay: { mode: 'day', day: 2 } }, t)
+  assert.equal(later.quotas, 0)                                          // vence el 10 ene, después del pago del 2 ene
+  // modo discreto: ninguna cifra sale en claro
+  setHidden(true); assert.equal(fmt(1234), MASK); setHidden(false); assert.equal(fmt(1234), '$1.234')
+}
+console.log('check-finance: libre al día ok')

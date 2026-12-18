@@ -9,3 +9,6 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     <Root />
   </React.StrictMode>
 )
+
+// Abre sin conexión (public/sw.js). Solo en producción: en desarrollo serviría archivos viejos.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}))

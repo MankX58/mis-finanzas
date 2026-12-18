@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { Nfc, Settings2 } from 'lucide-react'
 import { Brand } from './ui'
+import { fmt } from '../finance'
 
 /** Tarjeta física en CSS: se inclina hacia el puntero y un brillo de latón sigue el cursor. */
 export default function CreditCardFace({ card, onEdit }) {
@@ -27,7 +28,7 @@ export default function CreditCardFace({ card, onEdit }) {
         <div className="ccard-foot">
           <span><small>Corte</small><b className="num">día {card.cutDay}</b></span>
           <span><small>Pago</small><b className="num">día {card.payDay}</b></span>
-          {card.limit > 0 && <span><small>Cupo</small><b className="num">${Number(card.limit).toLocaleString('es-CO')}</b></span>}
+          {card.limit > 0 && <span><small>Cupo</small><b className="num">{fmt(card.limit)}</b></span>}
           <Brand size={30} />
         </div>
       </div>

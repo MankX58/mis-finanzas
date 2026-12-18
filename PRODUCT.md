@@ -10,13 +10,13 @@ web
 Una sola persona (el dueño), uso personal, en español y pesos colombianos (COP). Lo usa en móvil y en PC por igual, para registrar ingresos y gastos, vigilar presupuestos y controlar su tarjeta de crédito.
 
 ## Product Purpose
-Finanzas personales en un solo lugar: ingresos, gastos, presupuestos por categoría y, desde ahora, una tarjeta de crédito con ciclos de corte y pago. Éxito: saber de un vistazo cuánto debe pagar de verdad este ciclo.
+Finanzas personales en un solo lugar: ingresos, gastos, presupuestos por categoría, metas, deudas y una tarjeta de crédito con ciclos de corte y pago. Éxito: saber de un vistazo cuánto puede gastar al día sin quedarse corto hasta el próximo ingreso («Libre para gastar»: lo que tiene, menos lo suyo en la tarjeta, las cuotas que vencen antes y lo apartado en metas).
 
 ## Positioning
 La tarjeta separa lo propio de lo ajeno: compras hechas a favor de otras personas no cuentan en la deuda propia, pero se siguen por persona (quién me debe qué).
 
 ## Operating Context
-Datos en `localStorage` (sin backend). Deploy en Vercel como SPA Vite + React 18 + Chart.js 4. Moneda COP, fechas ISO.
+SPA Vite + React 18 con gráficos SVG propios, servida en Vercel (dominio oficial https://mis-finanzas-mankx.vercel.app). Cuentas con Neon Auth (correo o Google) y un documento JSON por persona en Neon Postgres; copia local en `localStorage` y service worker para abrir sin conexión. Moneda COP, fechas ISO.
 
 ## Capabilities and Constraints
 - Movimientos de ingreso y gasto con categorías editables; presupuestos mensuales por categoría.
@@ -27,5 +27,5 @@ Datos en `localStorage` (sin backend). Deploy en Vercel como SPA Vite + React 18
 
 ## Product Principles
 - Lo que debo pagar yo siempre es el número principal; lo ajeno se muestra aparte, nunca mezclado.
-- Datos propios y persistentes en el navegador, sin cuentas.
-- Móvil y escritorio tienen la misma prioridad.
+- Los datos son de la persona: se pueden descargar (JSON o Excel) y borrar con la cuenta desde Ajustes. Modo discreto para ocultar montos.
+- Móvil y escritorio tienen la misma prioridad, cada uno con su forma: barra inferior y hojas en el celular; barra lateral, panel de edición a la derecha y atajos de teclado en PC.

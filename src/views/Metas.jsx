@@ -25,7 +25,7 @@ export default function Metas({ tx, debts, goals, balance, view, setView, fresh,
   return (
     <div className="view">
       <MonthHead title="Planes" sub="Lo que estás juntando y lo que te falta por pagar.">
-        <button className="btn btn-brass hide-m" onClick={isDebts ? onNewDebt : onNewGoal}><Plus aria-hidden="true" />{isDebts ? 'Nueva deuda' : 'Nueva meta'}</button>
+        <button className="btn btn-brass" onClick={isDebts ? onNewDebt : onNewGoal}><Plus aria-hidden="true" />{isDebts ? 'Nueva deuda' : 'Nueva meta'}</button>
       </MonthHead>
       <div className="rise" style={{ '--i': 1 }}>
         <Tabs label="Qué ver" value={view} onChange={setView}
@@ -65,7 +65,7 @@ function Savings({ goals, balance, fresh, onNew, onPick }) {
         <b className="display hero-num"><Money value={saved} /></b>
         <p className="hero-sub">
           {free >= 0
-            ? <>De los <b className="num">{fmt(balance)}</b> que tienes, te quedan libres <b className="num">{fmt(free)}</b>.</>
+            ? <>Sigue en tus cuentas, pero ya no cuenta en lo que tienes libre para gastar.</>
             : <>Apartaste <b className="num neg">{fmt(-free)}</b> más de lo que tienes. Saca de alguna meta o revisa tus saldos.</>}
         </p>
         {aimedTotal > 0 && (

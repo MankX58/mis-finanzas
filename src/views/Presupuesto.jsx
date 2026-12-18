@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react'
-import { ChevronRight, List, GlassWater, Plus, Target } from 'lucide-react'
-import MonthHead from '../components/MonthHead'
+import { ChevronRight, List, GlassWater, Plus, Target, TriangleAlert } from 'lucide-react'
+import MonthHead, { MoneySwitch } from '../components/MonthHead'
 import { Empty, Money, Tabs } from '../components/ui'
 import { ChartPanel } from '../components/charts/kit'
 import Vasos from '../components/charts/Vasos'
 import { fmt, monthTotals, monthTitle, daysInMonth, thisMonth, today, ld, sv } from '../finance'
 
-export default function Presupuesto({ tx, budgets, getCat, month, setMonth, onNew, onEdit }) {
+export default function Presupuesto({ tx, budgets, getCat, month, setMonth, onNew, onEdit, goTo }) {
   const [view, setViewState] = useState(() => ld('mf_presupuesto_view', 'vasos'))
   const setView = v => { setViewState(v); sv('mf_presupuesto_view', v) }
   const T = useMemo(() => monthTotals(tx, month), [tx, month])
@@ -26,8 +26,9 @@ export default function Presupuesto({ tx, budgets, getCat, month, setMonth, onNe
   return (
     <div className="view">
       <MonthHead title="Presupuesto" sub="Un límite al mes por categoría, para no pasarte." month={month} setMonth={setMonth}>
-        <button className="btn btn-brass hide-m" onClick={onNew}><Plus aria-hidden="true" />Nuevo presupuesto</button>
+        <button className="btn btn-brass" onClick={onNew}><Plus aria-hidden="true" />Nuevo presupuesto</button>
       </MonthHead>
+      <MoneySwitch current="presupuesto" goTo={goTo} />
 
       {budgets.length === 0 ? (
         <div className="panel rise" style={{ '--i': 1 }}>
@@ -42,17 +43,17 @@ export default function Presupuesto({ tx, budgets, getCat, month, setMonth, onNe
             <b className={`display hero-num ${left >= 0 ? '' : 'neg'}`}><Money value={Math.abs(left)} /></b>
             {daysLeft > 0 && left > 0 && <p className="hero-sub">Unos <b className="num">{fmt(left / daysLeft)}</b> por día durante los {daysLeft} días que faltan.</p>}
             <div className="bar hero-bar" role="progressbar" aria-label="Presupuesto usado" aria-valuenow={Math.round(usedPct * 100)} aria-valuemin="0" aria-valuemax="100">
-              <b style={{ width: `${usedPct * 100}%`, background: left < 0 ? 'var(--expense)' : usedPct >= .8 ? 'var(--warn)' : 'var(--brass)' }} />
+              <b style={{ width: `${usedPct * 100}%`, background: left < 0 ? 'var(--alert)' : usedPct >= .8 ? 'var(--warn)' : 'var(--brass)' }} />
             </div>
             <small className="muted num">Gastaste {fmt(totalSpent)} de {fmt(totalLimit)} presupuestados</small>
-            {overs > 0 && <small className="neg">⚠ {overs} categoría{overs > 1 ? 's' : ''} ya pasó su límite</small>}
+            {overs > 0 && <small className="neg with-ico"><TriangleAlert aria-hidden="true" />{overs} categoría{overs > 1 ? 's' : ''} ya {overs > 1 ? 'pasaron' : 'pasó'} su límite</small>}
           </section>
 
           <Tabs label="Cómo ver los presupuestos" value={view} onChange={setView}
             options={[{ value: 'lista', label: 'Lista', Icon: List }, { value: 'vasos', label: 'Vasos', Icon: GlassWater }]} />
 
           {view === 'vasos' ? (
-            <ChartPanel title={`Vasos de ${monthTitle(month)}`} sub="La línea punteada es el límite · toca un vaso para editarlo"
+            <ChartPanel title={`Vasos de ${monthTitle(month)}`} sub="La línea punteada es el límite. Toca un vaso para editarlo"
               table={{ head: ['Categoría', 'Gastado', 'Límite', 'Uso'], rows: sorted.map(b => [getCat('expense', b.category).name, fmt(T.byCat[b.category] || 0), fmt(b.amount), Math.round(((T.byCat[b.category] || 0) / b.amount) * 100) + '%']) }}>
               <div role="tabpanel"><Vasos budgets={sorted} expByCat={T.byCat} getCat={getCat} onPick={b => onEdit(b)} /></div>
             </ChartPanel>
@@ -77,13 +78,14 @@ export default function Presupuesto({ tx, budgets, getCat, month, setMonth, onNe
                           <ChevronRight className="chev" aria-hidden="true" />
                         </span>
                         <span className="bar" aria-hidden="true">
-                          <b style={{ width: `${Math.min(ratio, 1) * 100}%`, background: over ? 'var(--expense)' : cat.color }} />
+                          <b style={{ width: `${Math.min(ratio, 1) * 100}%`, background: over ? 'var(--alert)' : ratio >= .8 ? 'var(--warn)' : 'var(--brass)' }} />
                           {proj != null && !over && <i className="bar-proj" style={{ left: `${Math.min(proj / b.amount, 1) * 100}%` }} />}
                         </span>
                         <span className="brow-foot" aria-hidden="true">
-                          <span className={over ? 'neg' : ratio >= .8 ? 'warn' : 'muted'}>{over && '⚠ '}{state}</span>
-                          {willOver && <span className="warn">A este ritmo llegarás a ~{fmt(proj)}</span>}
-                          <span className="num muted">{Math.round(ratio * 100)}%</span>
+                          <span className={`with-ico ${over ? 'neg' : ratio >= .8 ? 'warn' : 'muted'}`}>{over && <TriangleAlert aria-hidden="true" />}{state}</span>
+                          {willOver && <span className="warn">A este ritmo llegarás a unos {fmt(proj)}</span>}
+                          <span className="muted"><span className="num">{Math.round(ratio * 100)}%</span> usado</span>
+
                         </span>
                       </button>
                     </li>

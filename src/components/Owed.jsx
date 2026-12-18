@@ -73,7 +73,7 @@ export default function OwedPanel({ people, view: wanted, onView, limit = 4, car
           return (
             <div key={p.key} className={`person ${isOpen ? 'open' : ''} ${i >= SHOW ? 'person-more' : ''}`} style={i >= SHOW ? { '--i': i - SHOW } : undefined}>
               <button className={`person-top ${also > 0 ? 'has-also' : ''}`} onClick={() => { setOpen(isOpen ? null : p.key); setShowPaid(false); setFull(null) }} aria-expanded={isOpen}>
-                <span className="avatar" aria-hidden="true" style={{ background: hexAlpha(p.color, .2), color: p.color, boxShadow: `inset 0 0 0 1.5px ${hexAlpha(p.color, .55)}` }}>{p.name.slice(0, 1).toUpperCase()}</span>
+                <span className="avatar" aria-hidden="true" style={{ background: hexAlpha(p.color, .22), color: 'var(--text)', boxShadow: `inset 0 0 0 1.5px ${hexAlpha(p.color, .7)}` }}>{p.name.slice(0, 1).toUpperCase()}</span>
                 <span className="person-info">
                   <b>{p.name}</b>
                   <span className="muted">{pend.length ? `${pend.length} pendiente${pend.length !== 1 ? 's' : ''}` : 'Al día'}{p.settled > 0 && !also ? ` · pagó ${fmt(p.settled)}` : ''}</span>

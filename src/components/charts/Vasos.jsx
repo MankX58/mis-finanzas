@@ -13,7 +13,7 @@ function Glass({ cat, spent, limit, index, onPick }) {
   const over = ratio > 1
   const warn = !over && ratio >= .8
   const fillY = 6 + (1 - pct) * 140                       // superficie del líquido
-  const color = over ? 'var(--expense)' : cat.color
+  const color = over ? 'var(--alert)' : cat.color
   const left = Math.max(limit - spent, 0)
   const rise = -(146 - fillY - 16)
   const uid = `g${cat.id}${index}`.replace(/\W/g, '')
@@ -21,7 +21,8 @@ function Glass({ cat, spent, limit, index, onPick }) {
   return (
     <button className={`glass ${over ? 'over' : ''}`} onClick={onPick} aria-label={`${cat.name}: ${fmt(spent)} de ${fmt(limit)}. ${over ? 'Límite superado' : `Quedan ${fmt(left)}`}. Editar`}
       style={{ '--i': index }}>
-      <span className={`glass-pct num ${over ? 'bad' : warn ? 'warn' : ''}`}>{over ? `+${Math.round((ratio - 1) * 100)}%` : `${Math.round(ratio * 100)}%`}</span>
+      <span className={`glass-pct ${over ? 'bad' : warn ? 'warn' : ''}`}>{over ? <>Te pasaste <span className="num">{fmt(spent - limit)}</span></> : <><span className="num">{Math.round(ratio * 100)}%</span> usado</>}</span>
+
       <svg viewBox="0 0 80 156" width="88" height="172" aria-hidden="true">
         <defs><clipPath id={uid}><path d={GLASS} /></clipPath></defs>
         <path d={GLASS} fill="color-mix(in srgb, var(--ink-2) 70%, transparent)" />
@@ -35,9 +36,9 @@ function Glass({ cat, spent, limit, index, onPick }) {
           </g>
         </g>
         <path d="M11 12L15.5 132" stroke="#fff" strokeOpacity=".14" strokeWidth="2.4" strokeLinecap="round" fill="none" />
-        <path d={GLASS} fill="none" stroke={over ? 'var(--expense)' : 'var(--line-2)'} strokeWidth="2" strokeLinejoin="round" />
+        <path d={GLASS} fill="none" stroke={over ? 'var(--alert)' : 'var(--line-2)'} strokeWidth="2" strokeLinejoin="round" />
         <line x1="3" x2="77" y1="6" y2="6" stroke={cat.color} strokeWidth="1.6" strokeDasharray="3 3" strokeLinecap="round" />
-        {over && <ellipse cx="72" cy="12" rx="2.2" ry="3.4" fill="var(--expense)" className="drip" />}
+        {over && <ellipse cx="72" cy="12" rx="2.2" ry="3.4" fill="var(--alert)" className="drip" />}
       </svg>
       <span className="glass-name"><i style={{ background: cat.color }} />{cat.name}</span>
       <span className="glass-amt num">{fmt(spent)}<small> / {fmt(limit)}</small></span>

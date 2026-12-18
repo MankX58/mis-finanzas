@@ -32,6 +32,7 @@ export function validState(d) {
     else if (MAPS.includes(k)) { if (!obj(v) || !Object.values(v).every(x => x === null || typeof x !== 'object')) return false }
     else if (k === 'cats') { if (!obj(v) || !Object.values(v).every(l => Array.isArray(l) && l.every(obj))) return false }
     else if (k === 'card') { if (v !== null && !obj(v)) return false }
+    else if (k === 'settings') { if (!obj(v)) return false }   // día de pago y otras preferencias que viajan con la cuenta
     else return false
   }
   return true
@@ -62,3 +63,17 @@ export async function PUT(req) {
     on conflict (user_id) do update set data = excluded.data, updated_at = now()`
   return json({ ok: true })
 }
+
+// «Borrar mis datos y mi cuenta» (Ajustes): el documento y el usuario. Sesiones y vínculos con Google se van con el
+// usuario (en neon_auth las tablas que lo referencian borran en cascada).
+export async function DELETE(req) {
+  init()
+  const id = await userId(req)
+  if (!id) return json({ error: 'Unauthorized' }, 401)
+  await sql.transaction([
+    sql`delete from finanzas_state where user_id = ${id}`,
+    sql`delete from neon_auth."user" where id = ${id}::uuid`,
+  ])
+  return json({ ok: true })
+}
+

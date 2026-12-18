@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { House, ReceiptText, CreditCard, Target, Milestone, Settings, Plus, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
-import { Brand, Money } from './ui'
+import { Brand, EyeButton, Money, SyncStatus } from './ui'
 import { ld, sv } from '../finance'
 
 export const TABS = [
@@ -18,6 +18,8 @@ export const TABS = [
 // opacidad (FLIP): el navegador lo mueve sin volver a diseñar ni dibujar la página en cada cuadro, así va fluido
 // aun sin GPU. El borde de la barra y el contenido se deslizan juntos; los íconos van de su lugar viejo al nuevo;
 // lo que cambia de forma se funde (una copia de la forma vieja se apaga encima, recortada por el borde).
+const CLS = { resumen: 'first', movimientos: 'first', presupuesto: 'wide-only', ajustes: 'only-wide' }
+
 const SLIDE = '.nav-brand > :first-child, .nav-fold, .nav-ico svg'
 const FADE = '.nav-brand span, .nav-add, .nav-lbl, .nav-kbd, .nav-ind, .nav-foot'
 const T = 400, EASE = 'cubic-bezier(.22,1,.36,1)'   // la curva de --snap: asienta sin rebotar
@@ -68,8 +70,9 @@ function foldNav(nav, apply) {
   Promise.all(anims.map(a => a.finished)).then(() => { if (folding?.stop === stop) { stop(); folding = null } }, () => {})
 }
 
-/** Una sola barra que cambia de forma: inferior con botón flotante (móvil), riel (tablet) o lateral (PC). */
-export default function Nav({ active, onChange, onAdd, addLabel, balance, brandShare }) {
+/** Una sola barra que cambia de forma: inferior con «Registrar» al centro (móvil), riel (tablet) o lateral (PC).
+ *  Los botones son los mismos en todas las pestañas: nada aparece ni desaparece al cambiar de sección. */
+export default function Nav({ active, onChange, onAdd, free, hidden, onToggleHidden, sync, onRetry, brandShare }) {
   const ref = useRef(null)
   // En PC la barra lateral se puede contraer al riel de iconos (el mismo de la tablet). Se recuerda en este navegador.
   const [mini, setMiniState] = useState(() => ld('mf_nav_mini', false))
@@ -99,17 +102,24 @@ export default function Nav({ active, onChange, onAdd, addLabel, balance, brandS
     return () => window.removeEventListener('resize', place)
   }, [active, mini])
 
-  // Atajos de teclado en escritorio: 1–6 cambian de sección (igual que Mi semestre); [ contrae o abre la barra
+  // Atajos de teclado: 1–6 cambian de sección, N registra, / busca, H oculta las cifras, [ contrae la barra (Esc cierra
+  // cualquier hoja: lo da el <dialog>). Nada de esto corre mientras escribes o con una hoja abierta.
+  const keys = useRef({})
+  keys.current = { onChange, onAdd, onToggleHidden }
   useEffect(() => {
     const onKey = e => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.target?.closest?.('input, textarea, select, [contenteditable], dialog[open]')) return
-      if (e.key === '[' && matchMedia('(min-width:1080px)').matches) return setMini(!miniRef.current)
+      const k = e.key.toLowerCase(), { onChange, onAdd, onToggleHidden } = keys.current
+      if (k === '[' && matchMedia('(min-width:1080px)').matches) return setMini(!miniRef.current)
+      if (k === 'n') { e.preventDefault(); return onAdd() }
+      if (k === 'h') return onToggleHidden()
+      if (k === '/') { e.preventDefault(); onChange('movimientos'); return requestAnimationFrame(() => document.getElementById('search')?.focus()) }
       const t = TABS[Number(e.key) - 1]
       if (t) onChange(t.id)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onChange])
+  }, [])
 
   return (
     <nav className={`nav ${mini ? 'mini' : ''}`} ref={ref} aria-label="Principal">
@@ -120,10 +130,11 @@ export default function Nav({ active, onChange, onAdd, addLabel, balance, brandS
         </button>
       </div>
       <div className="nav-add">
-        <button className="btn-add" onClick={onAdd} aria-label={addLabel} title={addLabel}><Plus aria-hidden="true" /><span className="nav-add-label" aria-hidden="true">{addLabel}</span></button>
+        <button className="btn-add" onClick={onAdd} aria-label="Registrar" title="Registrar  N" aria-keyshortcuts="N"><Plus aria-hidden="true" /><span className="nav-add-label" aria-hidden="true">Registrar</span></button>
       </div>
       {TABS.map(({ id, label, Icon }, i) => (
-        <button key={id} className={`nav-item ${id === 'ajustes' ? 'only-wide' : ''}`} title={mini ? `${label}  ${i + 1}` : undefined}
+        // En el celular Presupuesto se abre desde Movimientos (la barra queda con 4 destinos y Registrar al centro)
+        <button key={id} className={`nav-item ${CLS[id] || ''} ${id === 'movimientos' && active === 'presupuesto' ? 'also-current' : ''}`} title={mini ? `${label}  ${i + 1}` : undefined}
           aria-current={active === id ? 'page' : undefined}
           onClick={() => (active === id ? window.scrollTo({ top: 0, behavior: 'smooth' }) : onChange(id))}>
           <span className="nav-ico"><Icon aria-hidden="true" /></span>
@@ -133,9 +144,14 @@ export default function Nav({ active, onChange, onAdd, addLabel, balance, brandS
       ))}
       <i className="nav-ind" aria-hidden="true" />
       <div className="nav-foot">
-        <small>Saldo total</small>
-        <b className={`display ${balance >= 0 ? 'pos' : 'neg'}`}><Money value={balance} /></b>
+        <span>
+          <small>{free.free > 0 ? 'Libre por día' : 'Libre para gastar'}</small>
+          <b className="display pos"><Money value={free.free > 0 ? free.perDay : free.free} /></b>
+        </span>
+        <EyeButton hidden={hidden} onToggle={onToggleHidden} />
+        <SyncStatus sync={sync} onRetry={onRetry} />
       </div>
+
     </nav>
   )
 }

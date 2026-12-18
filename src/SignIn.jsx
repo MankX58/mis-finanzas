@@ -2,6 +2,10 @@ import { useState } from 'react'
 import { Brand, Seg } from './components/ui'
 import { authClient } from './auth'
 
+const AUTH = `${window.location.origin}/api/auth`
+const post = (path, body) => fetch(AUTH + path, { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+  .then(async r => r.ok ? null : { status: r.status, ...(await r.json().catch(() => ({}))) })
+
 const ERRORS = {
   INVALID_EMAIL_OR_PASSWORD: 'Correo o contraseña incorrectos.',
   USER_ALREADY_EXISTS: 'Ya existe una cuenta con ese correo. Prueba a entrar.',
@@ -9,8 +13,15 @@ const ERRORS = {
   PASSWORD_TOO_SHORT: 'La contraseña debe tener al menos 8 caracteres.',
   INVALID_EMAIL: 'Ese correo no parece válido.',
   EMAIL_NOT_VERIFIED: 'Verifica tu correo antes de entrar.',
+  INVALID_OTP: 'Ese código no coincide. Revísalo en el correo.',
+  OTP_EXPIRED: 'El código venció. Pide uno nuevo.',
+  TOO_MANY_ATTEMPTS: 'Demasiados intentos con ese código. Pide uno nuevo.',
 }
-const message = e => (e?.code && ERRORS[e.code]) || e?.message || 'Algo salió mal. Inténtalo de nuevo.'
+// Nunca se muestra el texto crudo del servidor (puede venir en inglés o con detalles internos).
+const message = e => (e?.code && ERRORS[e.code])
+  || (e?.status === 429 ? 'Demasiados intentos. Espera un minuto y vuelve a probar.'
+  : e instanceof TypeError || !navigator.onLine ? 'No hay conexión. Revisa tu internet y vuelve a probar.'
+  : 'No pudimos completar eso. Vuelve a intentarlo en un momento.')
 
 // Recibo de ejemplo: las líneas se "imprimen" una a una y el total cuadra.
 const LINES = [
@@ -50,6 +61,28 @@ export default function SignIn({ notice = '' }) {
   const [show, setShow] = useState(false)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState(notice)
+  const [info, setInfo] = useState('')
+  const [code, setCode] = useState('')
+  const [sent, setSent] = useState(false)          // «¿Olvidaste tu contraseña?»: ya se envió el código
+  const go = m => { setMode(m); setError(''); setInfo(''); setSent(false); setCode('') }
+
+  // Cambiar la contraseña con un código de 6 dígitos que llega al correo
+  const reset = async e => {
+    e.preventDefault()
+    setError(''); setInfo(''); setBusy('email')
+    try {
+      if (!sent) {
+        const err = await post('/forget-password/email-otp', { email })
+        if (err) setError(message(err))
+        else { setSent(true); setInfo('Si hay una cuenta con ese correo, te llegó un código de 6 dígitos. Revisa también el correo no deseado.') }
+      } else {
+        const err = await post('/email-otp/reset-password', { email, otp: code.trim(), password })
+        if (err) setError(message(err))
+        else { go('in'); setInfo('Listo: ya puedes entrar con tu nueva contraseña.') }
+      }
+    } catch (err) { setError(message(err)) }
+    setBusy('')
+  }
 
   const submit = async e => {
     e.preventDefault()
@@ -87,6 +120,28 @@ export default function SignIn({ notice = '' }) {
         <div className="signin-card rise">
           <div className="signin-brand only-narrow"><Brand size={38} /><span><b>Mis Finanzas</b><small>Dinero y tarjeta</small></span></div>
           <Receipt compact />
+          {mode === 'reset' ? (
+            <>
+              <h1>Cambia tu contraseña</h1>
+              <p className="muted">Te enviamos un código al correo. Si siempre entras con Google, no necesitas contraseña: usa el botón de Google.</p>
+              <form onSubmit={reset}>
+                <label className="field"><span className="lbl">Correo</span>
+                  <input className="input" type="email" inputMode="email" required value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" readOnly={sent} /></label>
+                {sent && (
+                  <>
+                    <label className="field"><span className="lbl">Código del correo</span>
+                      <input className="input num" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} /></label>
+                    <label className="field"><span className="lbl">Contraseña nueva</span>
+                      <input className="input" type="password" required minLength={8} value={password} onChange={e => setPassword(e.target.value)} autoComplete="new-password" /></label>
+                  </>
+                )}
+                {info && <p role="status" className="muted small">{info}</p>}
+                {error && <p role="alert" className="err">{error}</p>}
+                <button className="btn btn-brass" disabled={!!busy}>{busy ? 'Un momento…' : sent ? 'Guardar contraseña nueva' : 'Enviarme el código'}</button>
+              </form>
+              <button type="button" className="signin-link" onClick={() => go('in')}>Volver a entrar</button>
+            </>
+          ) : <>
           <h1>{mode === 'in' ? 'Hola de nuevo' : 'Abre tu libro de cuentas'}</h1>
           <p className="muted">{mode === 'in' ? 'Entra para ver cómo va tu mes.' : 'Empiezas desde cero y tus datos se sincronizan entre dispositivos.'}</p>
 
@@ -95,7 +150,7 @@ export default function SignIn({ notice = '' }) {
           </button>
           <div className="signin-or muted">o con tu correo</div>
 
-          <Seg full label="Modo de acceso" value={mode} onChange={v => { setMode(v); setError('') }}
+          <Seg full label="Modo de acceso" value={mode} onChange={go}
             options={[{ value: 'in', label: 'Entrar' }, { value: 'up', label: 'Crear cuenta' }]} />
 
           <form onSubmit={submit}>
@@ -112,9 +167,13 @@ export default function SignIn({ notice = '' }) {
                 <button type="button" className="pw-toggle" onClick={() => setShow(s => !s)} aria-pressed={show}>{show ? 'Ocultar' : 'Ver'}</button>
               </span>
             </label>
+            {info && <p role="status" className="muted small">{info}</p>}
             {error && <p role="alert" className="err">{error}</p>}
             <button className="btn btn-ghost" disabled={!!busy}>{busy === 'email' ? 'Un momento…' : mode === 'in' ? 'Entrar' : 'Crear cuenta'}</button>
           </form>
+          {mode === 'in' && <button type="button" className="signin-link" onClick={() => go('reset')}>¿Olvidaste tu contraseña?</button>}
+          </>}
+          <p className="signin-legal">Al continuar aceptas los <a href="/terminos.html">Términos</a> y la <a href="/privacidad.html">Política de privacidad</a>. Tus datos son solo tuyos: puedes descargarlos o borrar tu cuenta cuando quieras.</p>
         </div>
       </section>
     </main>

@@ -35,7 +35,7 @@ export default function Pace({ cur, prev, days, proj, label, prevLabel, height =
   const tip = hi != null && {
     x: x(hi), y: padT + 34, title: `Día ${hi + 1}`,
     rows: [
-      ...(hi < cur.length ? [{ color: 'var(--expense)', label: label, value: fmt(cur[hi]) }] : []),
+      ...(hi < cur.length ? [{ color: 'var(--spent)', label: label, value: fmt(cur[hi]) }] : []),
       ...(hi < prev.length ? [{ color: 'var(--muted)', dash: true, label: prevLabel, value: fmt(prev[hi]) }] : []),
     ],
   }
@@ -46,7 +46,7 @@ export default function Pace({ cur, prev, days, proj, label, prevLabel, height =
         <svg width={w} height={height} role="img" aria-label="Gasto acumulado del mes comparado con el mes anterior">
           <defs>
             <linearGradient id="pace-fill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="var(--expense)" stopOpacity=".34" /><stop offset="1" stopColor="var(--expense)" stopOpacity="0" />
+              <stop offset="0" stopColor="var(--spent)" stopOpacity=".34" /><stop offset="1" stopColor="var(--spent)" stopOpacity="0" />
             </linearGradient>
           </defs>
           {ticks.map(t => (
@@ -66,7 +66,7 @@ export default function Pace({ cur, prev, days, proj, label, prevLabel, height =
           {hi != null && (
             <g pointerEvents="none">
               <line x1={x(hi)} x2={x(hi)} y1={padT} y2={y(0)} className="cross" />
-              {hi < cur.length && <circle cx={x(hi)} cy={y(cur[hi])} r="5" fill="var(--expense)" stroke="var(--ink-1)" strokeWidth="2" />}
+              {hi < cur.length && <circle cx={x(hi)} cy={y(cur[hi])} r="5" fill="var(--spent)" stroke="var(--ink-1)" strokeWidth="2" />}
               {hi < prev.length && <circle cx={x(hi)} cy={y(prev[hi])} r="4.5" fill="var(--muted)" stroke="var(--ink-1)" strokeWidth="2" />}
             </g>
           )}
