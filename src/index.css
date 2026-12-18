@@ -529,3 +529,4 @@ body{overflow-x:clip}   /* nada se sale de lado; clip (no hidden) deja funcionar
   dialog.sheet::-webkit-scrollbar{display:none}
   .pagehead>.btn-brass{order:2;width:100%}   /* la acción principal (Nueva meta, Nuevo presupuesto) a todo lo ancho, bajo el título */
 }
+html.calm :is(.rise,.bar>b){animation:none}   /* datos de otro dispositivo: se actualiza en su sitio, sin volver a entrar */

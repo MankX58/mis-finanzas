@@ -19,9 +19,20 @@ const devApi = () => ({
   },
 })
 
+// Las dos fuentes (subconjunto latino) se piden junto con el CSS y no después de él: el número grande de Inicio no espera.
+const preloadFonts = () => ({
+  name: 'preload-fonts',
+  transformIndexHtml: {
+    order: 'post',
+    handler: (html, ctx) => Object.keys(ctx.bundle || {})
+      .filter(f => /(sora|jetbrains-mono)-latin-wght.*\.woff2$/.test(f))
+      .map(f => ({ tag: 'link', attrs: { rel: 'preload', href: '/' + f, as: 'font', type: 'font/woff2', crossorigin: '' }, injectTo: 'head' })),
+  },
+})
+
 export default defineConfig(({ mode }) => {
   Object.assign(process.env, loadEnv(mode, process.cwd(), '')) // DATABASE_URL y NEON_AUTH_BASE_URL para el handler en dev
   return {
-    plugins: [react(), devApi()],
+    plugins: [react(), devApi(), preloadFonts()],
   }
 })

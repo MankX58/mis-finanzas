@@ -56,24 +56,33 @@ export default function Root() {
       <Empty Icon={WifiOff} title="No pudimos conectarnos" action={<button className="btn btn-brass" onClick={() => { tries.current = 0; refetch() }}>Reintentar</button>}>No se pudo revisar tu sesión. Mira si tienes internet y vuelve a intentar.</Empty>
     </div>
   )
+  // Quien ya entró en este navegador ve su copia guardada al instante, mientras el servidor confirma la sesión
+  // (antes, Inicio esperaba esa ida y vuelta). Es lo mismo que ya se muestra sin conexión; si la sesión no sigue, pasa a la entrada.
+  // Mientras tanto no habla con el servidor (ready=false): con una sesión vencida, eso cerraría y recargaría en bucle.
+  const known = ld(LAST, null)
+  if (isPending && known?.id && ld(`mf:${known.id}`, null)) return <UserApp key={known.id} uid={known.id} user={{ id: known.id, name: known.name }} ready={false} />
   if (isPending || failed) return <Splash />
-  if (!uid) return <SignIn notice={notice} />
-  return <UserApp key={uid} uid={uid} user={data.user} />
+  if (!uid) { localStorage.removeItem(LAST); return <SignIn notice={notice} /> }   // el servidor dice que no hay sesión: la próxima vez no se abre la copia
+  return <UserApp key={uid} uid={uid} user={data.user} ready />   // mismo key que la copia de arriba: no se vuelve a montar
 }
 
 // ponytail: último en escribir gana sobre el documento entero; merge por campo si dos dispositivos editan a la vez.
-function UserApp({ uid, user }) {
+function UserApp({ uid, user, ready }) {
   const cacheKey = `mf:${uid}`, pendingKey = `mf:pending:${uid}`
   const [initial, setInitial] = useState(null)
   const [rev, setRev] = useState(0) // sube cuando llegan datos de otro dispositivo → App se remonta con ellos
+  // Al remontar con datos nuevos no se repiten las entradas animadas: la pantalla ya estaba a la vista
+  useEffect(() => { document.documentElement.classList.toggle('calm', rev > 0) }, [rev])
   const [sync, setSync] = useState('saved')   // saved · saving · offline · error: se muestra arriba (móvil) o en la barra (PC)
   const timer = useRef(0), latest = useRef(null)
+  const live = useRef(ready)   // sesión confirmada: solo entonces se sube o se trae algo
+  live.current = ready
   const pending = () => ld(pendingKey, false)
 
   // En la consola nunca va el error con su contenido: podría llevar montos o notas de la persona.
   const push = async () => {
     clearTimeout(timer.current)
-    if (!latest.current) return
+    if (!latest.current || !live.current) return
     setSync('saving')
     try { await saveState(latest.current); localStorage.removeItem(pendingKey); setSync('saved') } catch (e) {
       if (e instanceof Unauthorized) return signOutHard() // lo pendiente queda en este dispositivo para el próximo inicio
@@ -86,7 +95,7 @@ function UserApp({ uid, user }) {
   // Con una hoja abierta no: remontar la app cerraría lo que estás escribiendo. Se revisa en la próxima vuelta.
   const editing = () => !!document.querySelector('dialog[open]')
   const pull = async () => {
-    if (pending() || editing()) return
+    if (!live.current || pending() || editing()) return
     try {
       const remote = await loadState()
       if (pending() || editing()) return // se editó mientras cargaba
@@ -103,9 +112,7 @@ function UserApp({ uid, user }) {
 
   useEffect(() => {
     const local = ld(cacheKey, null)
-    if (local) setInitial({ ...local, cats: fixCats(local.cats) }) // muestra la caché al instante
-    if (local && pending()) { latest.current = local; push() } // cambios sin sincronizar ganan
-    else pull().finally(() => setInitial(i => i || EMPTY))
+    if (local) { const s = { ...EMPTY, ...local }; setInitial({ ...s, cats: fixCats(s.cats) }) } // muestra la caché al instante (lo que falte, vacío)
     const onVis = () => {
       if (pending()) push() // lo que no se pudo guardar antes
       else if (document.visibilityState === 'visible') pull() // también re-verifica la sesión contra el servidor
@@ -119,6 +126,14 @@ function UserApp({ uid, user }) {
     if (!navigator.onLine) setSync('offline')
     return () => { window.removeEventListener('online', onVis); window.removeEventListener('offline', onOffline); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('pageshow', onShow) }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Con la sesión confirmada (al montar, o cuando llega mientras se veía la copia): sube lo pendiente o trae lo del servidor
+  useEffect(() => {
+    if (!ready) return
+    const local = ld(cacheKey, null)
+    if (local && pending()) { latest.current = latest.current || local; push() } // cambios sin sincronizar ganan
+    else pull().finally(() => setInitial(i => i || EMPTY))
+  }, [ready]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const onChange = s => {
     latest.current = s
