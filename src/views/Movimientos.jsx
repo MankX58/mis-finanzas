@@ -114,13 +114,14 @@ function Lista({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, 
     type && { label: type === 'income' ? 'Ingresos' : 'Gastos', clear: { type: '', cat: '' } },
     month && { label: monthTitle(month), clear: { month: '' } },
     cat && { label: catName || 'Categoría', clear: { cat: '' } },
+    acc && hasAcc && { label: acc === 'none' ? 'Sin cuenta' : accOf(acc)?.name || 'Cuenta', clear: { acc: '' } },
   ].filter(Boolean)
   const clearAll = () => setFilters({ q: '', type: '', cat: '', month: '', acc: '' })
 
   return (
     <>
       {hasAcc && (
-        <div className="accstrip rise" style={{ '--i': 1 }} role="group" aria-label="Filtrar por cuenta">
+        <div className="accstrip wide-only rise" style={{ '--i': 1 }} role="group" aria-label="Filtrar por cuenta">
           <button className="acccard" aria-pressed={!acc} onClick={() => set({ acc: '' })}>
             <span className="acccard-h"><Wallet aria-hidden="true" />Todas</span><b className="num">{fmtSigned(total)}</b>
           </button>
@@ -146,7 +147,7 @@ function Lista({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, 
         <button className="btn btn-ghost" onClick={() => setSheet(true)} aria-haspopup="dialog">
           <SlidersHorizontal aria-hidden="true" />Filtros{active.length > 0 && <><span className="badge" aria-hidden="true">{active.length}</span><span className="sr">, {active.length} activos</span></>}
         </button>
-        <button className="btn btn-ghost" onClick={() => setExporting(true)} aria-haspopup="dialog" aria-label="Exportar a Excel" title="Exportar a Excel">
+        <button className="btn btn-ghost wide-only" onClick={() => setExporting(true)} aria-haspopup="dialog" aria-label="Exportar a Excel" title="Exportar a Excel">
           <Download aria-hidden="true" /><span className="hide-m">Exportar</span>
         </button>
       </div>
@@ -161,14 +162,14 @@ function Lista({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, 
         </div>
       )}
 
-      <div className="resultbar rise" style={{ '--i': 3 }}>
-        <span>{list.length} movimiento{list.length !== 1 ? 's' : ''}{acc && hasAcc ? ` · ${acc === 'none' ? 'sin cuenta' : accOf(acc)?.name}` : ''}</span>
+      {filtered && <div className="resultbar rise" style={{ '--i': 3 }}>
+        <span>{list.length} movimiento{list.length !== 1 ? 's' : ''}</span>
         <span className="spacer" />
         {inc > 0 && <span className="num pos">+{fmt(inc)}</span>}
         {exp > 0 && <span className="num out">−{fmt(exp)}</span>}
         {lent > 0 && <span className="num ext" title="Pagado por otras personas">−{fmt(lent)} de otros</span>}
-        {filtered && <button className="btn btn-ghost btn-sm" onClick={clearAll}><X aria-hidden="true" />Quitar filtros</button>}
-      </div>
+        <button className="btn btn-ghost btn-sm" onClick={clearAll}><X aria-hidden="true" />Quitar filtros</button>
+      </div>}
 
       {groups.length === 0 ? (
         <div className="panel"><Empty Icon={ReceiptText} title={filtered ? 'Nada coincide con esa búsqueda' : 'Aquí verás todo lo que entra y sale'}
@@ -177,14 +178,13 @@ function Lista({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, 
         </Empty></div>
       ) : (
         shown.map((g, gi) => {
-          // el total del día es solo lo tuyo; lo que pagaste por otras personas va aparte, en violeta
-          let own = 0, other = 0
-          for (const { kind, t } of g.items) if (kind === 'tx') { if (t.who) other += t.amount; else own += t.type === 'income' ? t.amount : -t.amount }
+          // el total del día es solo lo tuyo; lo que pagaste por otras personas ya se ve en violeta en su fila
+          let own = 0
+          for (const { kind, t } of g.items) if (kind === 'tx' && !t.who) own += t.type === 'income' ? t.amount : -t.amount
           const hasOwn = g.items.some(x => x.kind === 'tx' && !x.t.who)
           return (
             <section key={g.date || 'monto'} className="daygroup" aria-label={g.date ? dayLabel(g.date) : 'Del monto mayor al menor'}>
               <h2 className="rise" style={{ '--i': Math.min(gi, 6) * .4 }}><span>{g.date ? dayLabel(g.date) : 'Del monto mayor al menor'}</span><i aria-hidden="true" />
-                {g.date && other > 0 && <em className="num ext">{fmt(other)} de otros</em>}
                 {g.date && hasOwn && <em className={`num ${own >= 0 ? 'pos' : ''}`}>{own >= 0 ? '+' : '−'}{fmt(own)}</em>}</h2>
               <div className="txlist">
                 {g.items.map(({ kind, t }, i) => kind === 'move'
@@ -211,6 +211,17 @@ function Lista({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, 
             options={[{ value: 'todo', label: 'Todo el tiempo' }, { value: 'mes', label: 'Un mes' }]} />
           {month && <MonthSwitch month={month} setMonth={m => set({ month: m })} />}
         </div>
+        {hasAcc && <div className="field"><span className="lbl">Cuenta</span>
+          <div className="catpick" role="group" aria-label="Cuenta">
+            <button type="button" className="chip" aria-pressed={!acc} onClick={() => set({ acc: '' })}>Todas</button>
+            {accounts.map(a => (
+              <button key={a.id} type="button" className="chip" aria-pressed={acc === a.id} onClick={() => set({ acc: acc === a.id ? '' : a.id })}>
+                <i className="dot" style={{ background: a.color }} aria-hidden="true" />{a.name}
+              </button>
+            ))}
+            {balances[''] !== 0 && <button type="button" className="chip" aria-pressed={acc === 'none'} onClick={() => set({ acc: acc === 'none' ? '' : 'none' })}>Sin cuenta</button>}
+          </div>
+        </div>}
         <div className="field"><span className="lbl">Categoría</span>
           <div className="catpick" role="group" aria-label="Categoría">
             <button type="button" className="chip" aria-pressed={!cat} onClick={() => set({ cat: '' })}>Todas</button>
@@ -222,7 +233,7 @@ function Lista({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, 
           </div>
         </div>
         <div className="actions">
-          <button type="button" className="btn btn-ghost" onClick={() => set({ type: '', cat: '', month: '' })} disabled={!type && !cat && !month}>Limpiar</button>
+          <button type="button" className="btn btn-ghost" onClick={() => set({ type: '', cat: '', month: '', acc: '' })} disabled={!type && !cat && !month && !acc}>Limpiar</button>
           <button type="button" className="btn btn-brass" onClick={() => setSheet(false)}>Ver {list.length} movimiento{list.length !== 1 ? 's' : ''}</button>
         </div>
       </Sheet>
