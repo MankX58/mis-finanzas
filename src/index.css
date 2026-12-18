@@ -125,7 +125,7 @@ h1,h2,h3{text-wrap:balance}
 
 /* ─── SHELL ────────────────────────────────────────────────────────────────── */
 .app{min-height:100dvh;display:flex;flex-direction:column}
-.main{flex:1;min-width:0;padding:16px 16px calc(96px + env(safe-area-inset-bottom))}  /* abajo: la barra */
+.main{flex:1;min-width:0;padding:16px 16px calc(112px + env(safe-area-inset-bottom))}  /* abajo: la barra */
 .view{max-width:1120px;margin:0 auto}
 
 .topbar{display:flex;align-items:center;gap:12px;padding:max(10px,env(safe-area-inset-top)) 12px 0 16px}
@@ -278,7 +278,10 @@ h1,h2,h3{text-wrap:balance}
 .monthsw b{min-width:0;flex:1;padding:0 4px;text-align:center;font-weight:600;font-size:.94rem;white-space:nowrap}
 .monthsw b::first-letter,.cap::first-letter{text-transform:uppercase}
 .monthsw .icon-btn{border-radius:99px}
-.monthsw-now{margin-left:2px;border-radius:99px}
+.monthsw b{min-width:11em}   /* mismo ancho para «Mayo de 2026» y «Septiembre de 2026»: las flechas no se mueven */
+.monthsw-now{flex:none;min-height:40px;padding:0 14px;border-radius:99px;font-weight:600;font-size:.875rem;color:var(--brass);transition:background .2s,color .2s}
+.monthsw-now:hover:not(:disabled){background:var(--ink-3)}
+.monthsw-now:disabled{color:var(--muted);opacity:.45;cursor:default}
 
 /* ─── SUPERFICIES ──────────────────────────────────────────────────────────── */
 .panel{
@@ -401,7 +404,7 @@ select.input option{background:var(--ink-2)}
 input[type=date].input{color-scheme:dark}
 .money{position:relative}
 .money span{position:absolute;left:16px;top:50%;transform:translateY(-50%);font-family:var(--mono);font-size:1.6rem;color:var(--muted);pointer-events:none}
-.money .input{height:64px;padding-left:38px;font-family:var(--mono);font-size:2rem;letter-spacing:-.02em;font-variant-numeric:lining-nums}
+.money .input{height:64px;padding-left:34px;font-family:var(--mono);font-size:2rem;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .err{color:var(--alert);font-size:.9rem;display:flex;gap:6px;align-items:center}
 .swatches{display:flex;flex-wrap:wrap;gap:9px}
 .swatch{width:40px;height:40px;border-radius:50%;border:2px solid transparent;box-shadow:0 0 0 2px var(--ink-1);transition:transform .3s var(--snap)}
@@ -517,4 +520,12 @@ color:var(--muted);padding-bottom:10px;margin-bottom:12px;border-bottom:1px dash
   .signin-show p{margin-top:14px;max-width:44ch}
   .signin-show>small{font-size:.8125rem}
   .signin-card .receipt.compact,.only-narrow{display:none}
+}
+/* ─── Celular: bordes del marco, hoja y tarjeta ─── */
+body{overflow-x:clip}   /* nada se sale de lado; clip (no hidden) deja funcionar lo pegajoso */
+@media (max-width:639px){
+  .nav{box-shadow:0 60px 0 var(--ink-1)}   /* al estirar la página (rebote de iOS) debajo de la barra sigue su mismo fondo */
+  dialog.sheet{scrollbar-width:none;outline:none;overflow:hidden auto;scroll-padding-bottom:96px}   /* sin barra de desplazamiento cortando la esquina; un campo enfocado nunca queda tras «Guardar» */
+  dialog.sheet::-webkit-scrollbar{display:none}
+  .pagehead>.btn-brass{order:2;width:100%}   /* la acción principal (Nueva meta, Nuevo presupuesto) a todo lo ancho, bajo el título */
 }

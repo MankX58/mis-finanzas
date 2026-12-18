@@ -430,7 +430,7 @@
 @media (max-width:520px){.acc-intro{flex-direction:column}}
 
 /* saldos por cuenta en Movimientos: tarjetas pequeñas que además filtran */
-.accstrip{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 10px;margin:0 -2px 6px;scrollbar-width:none}
+.accstrip{display:flex;gap:10px;overflow-x:auto;padding:2px 24px 10px 2px;margin:0 -2px 6px;scrollbar-width:none;mask-image:linear-gradient(90deg,#000 calc(100% - 32px),transparent)}   /* el borde que se desvanece dice que hay más cuentas a la derecha */
 .accstrip::-webkit-scrollbar{display:none}
 .acccard{flex:none;min-width:150px;min-height:64px;display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px 14px;border-radius:14px;background:var(--ink-1);border:1px solid var(--line);text-align:left;transition:border-color .2s,background .2s,scale .22s var(--snap)}
 .acccard:hover{border-color:var(--line-2)}
@@ -474,7 +474,7 @@
 .brow-foot .foot-main+span{white-space:nowrap}
 .field-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;align-items:end}
 .field-row .input,.field-row .money .input{height:52px}   /* datos de apoyo: más bajos que el monto principal, y a la par entre sí */
-.field-row .money .input{font-size:1.35rem;padding-left:34px}
+.field-row .money .input{font-size:1.35rem;padding-left:30px}
 .field-row .money span{font-size:1.2rem}
 .chip .num.muted{margin-left:6px}
 
@@ -508,7 +508,11 @@
 .set-row,.set-profile{width:100%;display:flex;align-items:center;gap:14px;min-height:60px;padding:10px 16px;text-align:left;color:var(--text);text-decoration:none;background:none;border:0;transition:background-color .15s}
 :is(button,a).set-row:hover,.set-profile:hover{background:var(--ink-2)}
 :is(button,a).set-row:active,.set-profile:active{background:var(--ink-3)}
-.set-row[aria-current=page],.set-profile[aria-current=page]{background:var(--ink-2)}
+.set-row[aria-current=page],.set-profile[aria-current=page]{background:var(--ink-2);position:relative}
+/* PC: la fila abierta a la derecha lleva la misma barra dorada que la sección activa del menú, y su flecha se apaga (ya estás ahí) */
+.set-row[aria-current=page]::before,.set-profile[aria-current=page]::before{content:'';position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:var(--brass)}
+.set-row[aria-current=page] b,.set-profile[aria-current=page] b{color:var(--brass)}
+.set-row[aria-current=page]>svg:last-child,.set-profile[aria-current=page]>svg:last-child{opacity:.25}
 .set-row[aria-current=page] .set-ico{color:var(--brass)}
 .set-profile{background:var(--ink-1);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
 .set-ico{flex:none;width:20px;height:20px;color:var(--text-2)}
@@ -575,6 +579,7 @@
 .fmenu .set-row[aria-checked=true] b{font-weight:600}
 .fmenu .set-check{width:18px;height:18px}
 .fmenu .monthsw{padding:4px 6px 0}
+.fmenu .monthsw b{min-width:0}
 .fmenu .actions{position:static;margin:4px 0 0;padding:0;border:0;background:none}
 .fmenu .actions .btn{min-height:40px}
 /* Opciones con lo que hay detrás: ícono o color, nombre, cuántos movimientos y cuánto suman */
@@ -609,3 +614,13 @@
 .panel + .tabs{margin-top:16px}
 /* Tarjeta en PC: ocupa todo el ancho de su columna, alineada con «Deuda tuya» de abajo */
 @media (min-width:900px){.card-aside .ccard{max-width:none}}
+/* Tarjeta en celular: el contenido cabe sin aplastar el chip ni partir «día 22»; el ícono sin contacto no choca con el botón de ajustes */
+@media (max-width:639px){
+  .ccard{padding:18px 20px}
+  .ccard-nfc{margin-right:46px}
+  .ccard-chip{flex:none;width:40px;height:30px;margin-bottom:10px}
+  .ccard-num{margin-bottom:10px}
+  .ccard-foot{gap:16px}
+  .ccard-foot b{white-space:nowrap}
+  .acccard{min-width:136px}   /* asoma la siguiente cuenta: se nota que hay más */
+}

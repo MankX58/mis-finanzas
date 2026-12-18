@@ -2,7 +2,8 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { monthTitle, shiftMonth, thisMonth } from '../finance'
 
 
-/** Selector de mes (con salto rápido a "hoy"). */
+/** Selector de mes (con salto rápido a "hoy"). «Hoy» está siempre, apagado en el mes actual:
+    así la píldora no cambia de ancho ni las flechas se corren al moverte de mes. */
 export function MonthSwitch({ month, setMonth }) {
   const now = thisMonth()
   return (
@@ -10,7 +11,7 @@ export function MonthSwitch({ month, setMonth }) {
       <button type="button" className="icon-btn" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Mes anterior"><ChevronLeft /></button>
       <b aria-live="polite">{monthTitle(month)}</b>
       <button type="button" className="icon-btn" onClick={() => setMonth(shiftMonth(month, 1))} aria-label="Mes siguiente"><ChevronRight /></button>
-      {month !== now && <button type="button" className="btn btn-ghost btn-sm monthsw-now" onClick={() => setMonth(now)}>Hoy</button>}
+      <button type="button" className="monthsw-now" onClick={() => setMonth(now)} disabled={month === now} title={month === now ? 'Ya estás en el mes actual' : 'Volver al mes actual'}>Hoy</button>
     </div>
   )
 }

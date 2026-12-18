@@ -1,5 +1,5 @@
 import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { Archive, ArchiveRestore, ArrowDownWideNarrow, ArrowUpDown, ArrowUpNarrowWide, CalendarArrowDown, CalendarArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, CreditCard, Download, HandCoins, Pencil, SlidersHorizontal, Trash2, User, Users, RotateCcw, ShoppingBag, X, Layers, Search } from 'lucide-react'
+import { Archive, ArchiveRestore, ArrowDownWideNarrow, ArrowUpDown, ArrowUpNarrowWide, CalendarArrowDown, CalendarArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, CreditCard, Download, HandCoins, Pencil, Plus, SlidersHorizontal, Trash2, User, Users, RotateCcw, ShoppingBag, X, Layers, Search } from 'lucide-react'
 import CreditCardFace from '../components/CreditCardFace'
 import { Empty, Money, Seg, Sheet, Tabs } from '../components/ui'
 import { ExportSheet } from '../components/Sheets'
@@ -253,6 +253,9 @@ export default function Tarjeta({ tx = [], onEditPayment, card, cardTx, cardPaid
             <span className="spacer" />
             {filtered && list.length > 0 && <b className="num">{fmt(listTotal)}</b>}
             {filtered && <button className="btn btn-ghost btn-sm" onClick={clearFilters}><X aria-hidden="true" />Quitar filtros</button>}
+            {/* En PC, al lado de la lista: la compra se agrega donde se va a ver. Secundaria: la principal es «Registrar» del menú,
+                que en esta pestaña ya abre una compra con tarjeta. En el celular basta el «+» de la barra. */}
+            {cyc.items.length > 0 && <button className="btn btn-ghost btn-sm wide-only" onClick={() => onAdd()}><Plus aria-hidden="true" />Compra</button>}
             {cardTx.length > 0 && (
               <button className="btn btn-ghost btn-sm" onClick={() => setExporting(true)} aria-haspopup="dialog" aria-label="Exportar a Excel" title="Exportar a Excel">
                 <Download aria-hidden="true" /><span className="wide-only">Exportar</span>
