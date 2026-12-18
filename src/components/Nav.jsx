@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { House, ReceiptText, CreditCard, Target, Milestone, Settings, Plus, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
-import { Brand, EyeButton, Money, SyncStatus } from './ui'
+import { House, ReceiptText, CreditCard, Target, Milestone, Settings, Plus, PanelLeftClose, PanelLeftOpen, Eye, EyeOff } from 'lucide-react'
+import { Brand, SyncStatus } from './ui'
 import { ld, sv } from '../finance'
 
 export const TABS = [
@@ -21,7 +21,7 @@ export const TABS = [
 const CLS = { resumen: 'first', movimientos: 'first', presupuesto: 'wide-only', ajustes: 'only-wide' }
 
 const SLIDE = '.nav-brand > :first-child, .nav-fold, .nav-ico svg'
-const FADE = '.nav-brand span, .nav-add, .nav-lbl, .nav-kbd, .nav-ind, .nav-foot'
+const FADE = '.nav-brand span, .nav-add, .nav-lbl, .nav-ind, .nav-foot'
 const T = 400, EASE = 'cubic-bezier(.22,1,.36,1)'   // la curva de --snap: asienta sin rebotar
 let folding = null
 
@@ -72,7 +72,7 @@ function foldNav(nav, apply) {
 
 /** Una sola barra que cambia de forma: inferior con «Registrar» al centro (móvil), riel (tablet) o lateral (PC).
  *  Los botones son los mismos en todas las pestañas: nada aparece ni desaparece al cambiar de sección. */
-export default function Nav({ active, onChange, onAdd, free, hidden, onToggleHidden, sync, onRetry, brandShare }) {
+export default function Nav({ active, onChange, onAdd, hidden, onToggleHidden, sync, onRetry, brandShare }) {
   const ref = useRef(null)
   // En PC la barra lateral se puede contraer al riel de iconos (el mismo de la tablet). Se recuerda en este navegador.
   const [mini, setMiniState] = useState(() => ld('mf_nav_mini', false))
@@ -123,7 +123,7 @@ export default function Nav({ active, onChange, onAdd, free, hidden, onToggleHid
 
   return (
     <nav className={`nav ${mini ? 'mini' : ''}`} ref={ref} aria-label="Principal">
-      <div className="nav-brand"><Brand share={brandShare} /><span><b>Mis Finanzas</b><small>Dinero y tarjeta</small></span>
+      <div className="nav-brand"><Brand share={brandShare} /><span><b>Mis Finanzas</b><small><SyncStatus sync={sync} onRetry={onRetry} /></small></span>
         <button type="button" className="icon-btn nav-fold" onClick={() => setMini(!mini)} aria-expanded={!mini}
           aria-label={mini ? 'Expandir el menú' : 'Contraer el menú'} title={`${mini ? 'Expandir' : 'Contraer'} el menú  [`}>
           {mini ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
@@ -134,21 +134,21 @@ export default function Nav({ active, onChange, onAdd, free, hidden, onToggleHid
       </div>
       {TABS.map(({ id, label, Icon }, i) => (
         // En el celular Presupuesto se abre desde Movimientos (la barra queda con 4 destinos y Registrar al centro)
-        <button key={id} className={`nav-item ${CLS[id] || ''} ${id === 'movimientos' && active === 'presupuesto' ? 'also-current' : ''}`} title={mini ? `${label}  ${i + 1}` : undefined}
-          aria-current={active === id ? 'page' : undefined}
+        // El atajo (1–6) va en el aviso al pasar el mouse, no como un número pegado a cada botón
+        <button key={id} className={`nav-item ${CLS[id] || ''} ${id === 'movimientos' && active === 'presupuesto' ? 'also-current' : ''}`} title={`${label} · tecla ${i + 1}`}
+          aria-current={active === id ? 'page' : undefined} aria-keyshortcuts={String(i + 1)}
           onClick={() => (active === id ? window.scrollTo({ top: 0, behavior: 'smooth' }) : onChange(id))}>
           <span className="nav-ico"><Icon aria-hidden="true" /></span>
           <span className="nav-lbl">{label}</span>
-          <kbd className="nav-kbd num" aria-hidden="true">{i + 1}</kbd>
         </button>
       ))}
       <i className="nav-ind" aria-hidden="true" />
+      {/* Abajo solo lo de la barra: ocultar cifras. Lo libre por día vive en Inicio; el guardado, bajo el nombre. */}
       <div className="nav-foot">
-        <span>
-          <small>{free.free > 0 ? 'Libre por día' : 'Libre para gastar'}</small>
-          <b className="display pos"><Money value={free.free > 0 ? free.perDay : free.free} /></b>
-        </span>
-        <EyeButton hidden={hidden} onToggle={onToggleHidden} />
+        <button type="button" className="nav-item nav-eye" onClick={onToggleHidden} aria-pressed={hidden} aria-keyshortcuts="H" title={`${hidden ? 'Mostrar' : 'Ocultar'} las cifras · tecla H`}>
+          <span className="nav-ico">{hidden ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}</span>
+          <span className="nav-lbl">{hidden ? 'Mostrar cifras' : 'Ocultar cifras'}</span>
+        </button>
         <SyncStatus sync={sync} onRetry={onRetry} />
       </div>
 

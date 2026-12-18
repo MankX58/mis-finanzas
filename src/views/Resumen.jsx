@@ -14,7 +14,7 @@ import {
 const Analysis = lazy(() => import('../components/Analysis'))
 const ChartSkeleton = () => <div className="panel skeleton" aria-hidden="true"><i /><i /><i className="sk-chart" /></div>
 
-export default function Resumen({ tx, accounts = [], balances = {}, balance, free, getCat, month, setMonth, card, cardTx, cardPaid, people = [], goals = [], debts = [], onToggleOwed, onSettleAllOwed, onEditOwed, goTo, onSetupCard, onEdit, onDelete, onAdd }) {
+export default function Resumen({ tx, accounts = [], balance, free, getCat, month, setMonth, card, cardTx, cardPaid, people = [], goals = [], debts = [], onToggleOwed, onSettleAllOwed, onEditOwed, goTo, onSetupCard, onEdit, onDelete, onAdd }) {
   const [active, setActive] = useState(null)
   const [allCats, setAllCats] = useState(true)    // el gráfico de categorías se ve abierto de entrada
   // «Te deben»: lo que elegiste la última vez; si no, los gastos normales (o la tarjeta, si solo por ahí te deben)
@@ -69,7 +69,6 @@ export default function Resumen({ tx, accounts = [], balances = {}, balance, fre
         {free.quotas > 0 && <div className="lrow"><span className="lbl">Cuotas que vencen antes del {dayShort(free.next)}</span><i className="leader" /><span className="val num out">−{fmt(free.quotas)}</span></div>}
         {free.saved > 0 && <div className="lrow"><span className="lbl">Apartado en metas</span><i className="leader" /><span className="val num out">−{fmt(free.saved)}</span></div>}
         <div className="lrow total"><span className="lbl">Libre para gastar</span><i className="leader" /><span className="val num">{fmtSigned(free.free)}</span></div>
-        {!short && <div className="lrow"><span className="lbl">Repartido en {free.days} día{free.days !== 1 ? 's' : ''}, hasta el {dayShort(free.next)}</span><i className="leader" /><span className="val num">{fmt(free.perDay)} al día</span></div>}
       </div>
       <p className="muted small">
         {free.source === 'auto' ? `El ${dayShort(free.next)} suele entrarte plata (lo vemos en tus ingresos). ` : free.source === 'manual' ? `Tu próximo ingreso: el ${dayShort(free.next)}, como lo pusiste en Ajustes. ` : 'Aún no vemos un ingreso que se repita: contamos hasta fin de mes. '}
@@ -101,9 +100,10 @@ export default function Resumen({ tx, accounts = [], balances = {}, balance, fre
             <p className="hero-sub">Vas justo: te faltan <b className="num">{fmt(-free.free)}</b> para llegar al {dayShort(free.next)}.
               {topCat && <> Lo que más ha pesado este mes es <button type="button" className="linkish" onClick={() => goTo('movimientos', { cat: topCat.id, type: 'expense', month })}>{topCat.name}</button>.</>}</p>
           ) : (
-            <p className="hero-sub">≈ <b className="num">{fmt(free.perDay)}</b> al día hasta el {dayShort(free.next)} ({free.days} día{free.days !== 1 ? 's' : ''})</p>
+            <p className="hero-sub"><b className="num">{fmt(free.perDay)}</b> al día durante {free.days} día{free.days !== 1 ? 's' : ''}, hasta el {dayShort(free.next)}.</p>
           )}
-          <p className="hero-have">Tienes <b className="num">{fmtSigned(balance)}</b>{free.cardOwn > 0 ? <> · de la tarjeta, lo tuyo: <b className="num">{fmt(free.cardOwn)}</b></> : null}</p>
+          {/* En PC el cálculo se ve abierto justo debajo; en el celular va plegado y esta línea da lo esencial */}
+          {!wide && <p className="hero-have">Tienes <b className="num">{fmtSigned(balance)}</b>{free.cardOwn > 0 ? <> y debes <b className="num">{fmt(free.cardOwn)}</b> de la tarjeta</> : null}.</p>}
           {wide
             ? <div className="disclose"><h3 className="disclose-h">Cómo se calcula</h3>{breakdown}</div>
             : <details className="disclose"><summary>Ver cómo se calcula<ChevronDown aria-hidden="true" /></summary>{breakdown}</details>}
@@ -119,15 +119,15 @@ export default function Resumen({ tx, accounts = [], balances = {}, balance, fre
               </span>
             ) : nextDue ? (
               <span className="cardsum-txt">
-                <small>Tarjeta · pagas el {dayShort(nextDue.pay)}</small>
+                <small>Pagas la tarjeta el {dayShort(nextDue.pay)}</small>
                 <b className="display num"><Money value={nextDue.own} /></b>
                 <small className={diffDays(today(), nextDue.pay) < 0 ? 'neg' : 'warn'}>{diffDays(today(), nextDue.pay) < 0 ? 'Vencido ' : 'Vence '}{relDays(diffDays(today(), nextDue.pay))}</small>
               </span>
             ) : (
               <span className="cardsum-txt">
-                <small>Tarjeta al día · cierra {relDays(co.daysToCut)}</small>
+                <small>La tarjeta cierra {relDays(co.daysToCut)}</small>
                 <b className="display num"><Money value={co.open.own} /></b>
-                <small>llevas en este ciclo (solo lo tuyo)</small>
+                <small>Lo tuyo en este ciclo</small>
               </span>
             )}
             <ChevronRight className="chev" aria-hidden="true" />
@@ -161,21 +161,6 @@ export default function Resumen({ tx, accounts = [], balances = {}, balance, fre
 
           <OwedPanel people={people} view={owedView} onView={pickOwedView} card={card} accounts={accounts} getCat={getCat} onToggle={onToggleOwed} onSettleAll={onSettleAllOwed} onEdit={onEditOwed} style={{ '--i': 3 }} />
 
-          {accounts.length > 0 && (
-            <section className="panel rise" style={{ '--i': 3 }} aria-labelledby="where-h">
-              <div className="panel-h"><h2 id="where-h">Tus cuentas</h2><span className="spacer" />
-                <button className="btn btn-ghost btn-sm" onClick={() => goTo('movimientos')}>Ver todo<ArrowRight aria-hidden="true" /></button>
-              </div>
-              <div className="accstrip">
-                {accounts.map(a => (
-                  <button key={a.id} className="acccard" style={{ '--ac': a.color }} onClick={() => goTo('movimientos', { acc: a.id })} aria-label={`${a.name}: ${fmtSigned(balances[a.id] || 0)}. Ver sus movimientos`}>
-                    <span className="acccard-h"><i className="dot" style={{ background: a.color }} aria-hidden="true" />{a.name}</span>
-                    <b className={`num ${(balances[a.id] || 0) < 0 ? 'neg' : ''}`}>{fmtSigned(balances[a.id] || 0)}</b>
-                  </button>
-                ))}
-              </div>
-            </section>
-          )}
         </div>
       </div>
 

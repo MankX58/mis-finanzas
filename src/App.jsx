@@ -333,7 +333,7 @@ export default function App({ user, initial, onChange, onSignOut, onDeleteAccoun
   const page = useMemo(() => (
     <main className="main">
       <div key={tab + (hidden ? '-oculto' : '')}>
-        {tab === 'resumen' && <Resumen tx={tx} accounts={accounts} balances={balances} balance={balance} free={free} getCat={getCat} month={month} setMonth={setMonth} card={card} cardTx={cardTx} cardPaid={cardPaid}
+        {tab === 'resumen' && <Resumen tx={tx} accounts={accounts} balance={balance} free={free} getCat={getCat} month={month} setMonth={setMonth} card={card} cardTx={cardTx} cardPaid={cardPaid}
           people={people} onToggleOwed={toggleOwed} onSettleAllOwed={settleAllOwed} onEditOwed={editOwed} goals={goals} debts={debts}
           goTo={goTo} onSetupCard={() => setCardSheet(true)} onEdit={id => setTxSheet({ id })} onDelete={deleteTx} onAdd={register} />}
         {tab === 'movimientos' && <Movimientos goTo={goTo} tx={tx} transfers={transfers} cardTx={cardTx} accounts={accounts} balances={balances} cats={cats} getCat={getCat} filters={filters} setFilters={setFilters}
@@ -366,7 +366,7 @@ export default function App({ user, initial, onChange, onSignOut, onDeleteAccoun
           <Avatar user={user} size={36} />
         </button>
       </header>
-      <Nav active={tab} onChange={setTab} onAdd={register} free={free} hidden={hidden} onToggleHidden={toggleHidden} sync={sync} onRetry={onRetry} brandShare={brandShare} />
+      <Nav active={tab} onChange={setTab} onAdd={register} hidden={hidden} onToggleHidden={toggleHidden} sync={sync} onRetry={onRetry} brandShare={brandShare} />
 
       {page}
 

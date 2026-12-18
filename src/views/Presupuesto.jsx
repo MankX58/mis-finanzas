@@ -44,7 +44,7 @@ export default function Presupuesto({ tx, budgets, getCat, month, setMonth, onNe
           <section className="panel hero rise" style={{ '--i': 1 }} aria-labelledby="budget-h">
             <span className="hero-lbl" id="budget-h">{left >= 0 ? `Te quedan para gastar en ${monthTitle(month)}` : `Te pasaste en ${monthTitle(month)} por`}</span>
             <b className={`display hero-num ${left >= 0 ? '' : 'neg'}`}><Money value={Math.abs(left)} /></b>
-            {daysLeft > 0 && left > 0 && <p className="hero-sub">Unos <b className="num">{fmt(left / daysLeft)}</b> por día durante los {daysLeft} días que faltan.</p>}
+            {daysLeft > 0 && left > 0 && <p className="hero-sub"><b className="num">{fmt(Math.floor(left / daysLeft))}</b> por día durante los {daysLeft} días que faltan.</p>}
             <div className="bar hero-bar" role="progressbar" aria-label="Presupuesto usado" aria-valuenow={Math.round(usedPct * 100)} aria-valuemin="0" aria-valuemax="100">
               <b style={{ width: `${usedPct * 100}%`, background: left < 0 ? 'var(--alert)' : usedPct >= .8 ? 'var(--warn)' : 'var(--brass)' }} />
             </div>
@@ -86,7 +86,7 @@ export default function Presupuesto({ tx, budgets, getCat, month, setMonth, onNe
                         </span>
                         <span className="brow-foot" aria-hidden="true">
                           <span className={`with-ico ${over ? 'neg' : ratio >= .8 ? 'warn' : 'muted'}`}>{over && <TriangleAlert aria-hidden="true" />}{state}</span>
-                          {willOver && <span className="warn">A este ritmo llegarás a unos {fmt(proj)}</span>}
+                          {willOver && <span className="warn">A este ritmo llegarás a unos {fmt(Math.round(proj / 1000) * 1000)}</span>}
                           <span className="muted"><span className="num">{Math.round(ratio * 100)}%</span> usado</span>
 
                         </span>

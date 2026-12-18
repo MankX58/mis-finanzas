@@ -179,8 +179,6 @@ h1,h2,h3{text-wrap:balance}
 .nav-add button:active{transform:scale(.92)}
 .nav-add svg{width:24px;height:24px;stroke-width:2.4}
 .nav-add .nav-add-label{display:none}
-.nav-kbd{display:none}
-@media (min-width:1280px){.nav-kbd{display:block;font-size:12px;line-height:1.5;padding:0 6px;border:1px solid var(--line-2);border-radius:4px;color:var(--muted)}}
 @media (max-width:639px){.wide-only{display:none!important}}
 @media (min-width:640px){.narrow-only{display:none!important}}
 
@@ -202,9 +200,9 @@ h1,h2,h3{text-wrap:balance}
   .nav-add{order:1;flex:none;display:block;margin-bottom:12px}
   .nav-add button{width:100%;height:52px;border-radius:16px}
   .main{padding:34px 28px 60px}
-  /* en el riel solo caben el ojo del modo discreto y el ícono de guardado (el texto queda para lectores de pantalla) */
-  .nav-foot{display:flex;flex-direction:column;align-items:center;gap:4px;order:20;margin-top:auto;padding-top:12px;border-top:1px solid var(--line)}
-  .nav-foot>span:first-child{display:none}
+  /* abajo, en el riel: ocultar cifras y el ícono de guardado (el texto queda para lectores de pantalla) */
+  .nav-foot{display:flex;flex-direction:column;align-items:stretch;gap:4px;order:20;margin-top:auto;padding-top:12px;border-top:1px solid var(--line)}
+  .nav-foot .nav-eye{order:0}
   .nav-foot .sync{font-size:0;display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--muted)}
   .nav-foot .sync svg{width:18px;height:18px}
   .nav-foot .sync-retry{font-size:.75rem}
@@ -217,7 +215,6 @@ h1,h2,h3{text-wrap:balance}
   .nav-fold svg{width:18px;height:18px}
   .nav.mini .nav-brand{flex-direction:column;align-items:center;gap:10px}
   .nav.mini .nav-fold{margin:0}
-  .nav.mini .nav-kbd{display:none}
   /* el fondo y el borde van en ::before, anclado a la derecha y del ancho de la barra abierta: al contraer o abrir solo
      se desliza (sin desenfoque detrás: aquí la barra no tapa nada y desenfocar en cada cuadro es caro sin GPU) */
   .nav{background:none;backdrop-filter:none;-webkit-backdrop-filter:none;border-right:0}
@@ -250,15 +247,12 @@ h1,h2,h3{text-wrap:balance}
   .nav:not(.mini) .nav-add button{display:flex;align-items:center;justify-content:center;gap:9px;font-weight:650;font-size:.9rem;height:48px}
   .nav:not(.mini) .nav-add svg{width:20px;height:20px}
   .nav:not(.mini) .nav-add .nav-add-label{display:inline;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* una línea: el alto no cambia entre pestañas */
-  .nav:not(.mini) .nav-foot{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:2px 4px;order:20;margin-top:auto;padding:16px 0 0 8px;border-top:1px solid var(--line)}
-  .nav:not(.mini) .nav-foot>span:first-child{display:flex;flex-direction:column;min-width:0}
-  .nav:not(.mini) .nav-foot .sync{font-size:.8125rem;flex-direction:row}
-  .nav-foot b{display:block;font-size:1.25rem;margin-top:2px}
-  .nav-foot small{color:var(--muted);font-size:.8125rem}
-  .nav-foot .eye-btn{margin:-8px -4px 0 0}
-  .nav-foot .sync{grid-column:1/-1;margin-top:10px;font-size:.8125rem;color:var(--muted)}
-  .nav-foot .sync.is-offline,.nav-foot .sync.is-error{color:var(--warn)}
-  .nav.mini .nav-foot .sync{font-size:0;margin-top:0}
+  /* abierta: abajo solo «Ocultar cifras», como una fila más del menú; el guardado se lee bajo «Mis Finanzas» */
+  .nav:not(.mini) .nav-foot{display:block;margin-top:auto;padding:12px 0 0;border-top:1px solid var(--line)}
+  .nav:not(.mini) .nav-foot .nav-eye{width:100%;color:var(--muted)}
+  .nav:not(.mini) .nav-foot .sync{display:none}
+  .nav:not(.mini) .nav-brand .sync{display:inline-flex;flex-direction:row;white-space:nowrap}   /* el ícono al lado del texto, no encima */
+  .nav-brand small .sync svg{width:13px;height:13px}
   .main{padding:40px 40px 70px}
 }
 

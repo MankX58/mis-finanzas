@@ -82,7 +82,7 @@ Prioridad: **P1** = antes de la siguiente versión · **P2** = en la reconstrucc
 **P3 · Íconos ambiguos:** Planes usa un poste de señales y Presupuesto una diana.
 - **Cambio:** una alcancía para Planes y un vaso para Presupuesto, coherente con «Vasos».
 
-**P3 · Los atajos de teclado (`kbd`) en PC** tienen contraste 2.8:1 y miden 10 px. **Cambio:** subirlos a 4.5:1 y 12 px.
+**P3 · Los atajos de teclado (`kbd`) en PC** tienen contraste 2.8:1 y miden 10 px. **Cambio:** subirlos a 4.5:1 y 12 px. *(Resuelto en la sección 8: los números se quitaron y el atajo va en el aviso de cada botón.)*
 
 ### Inicio · `Resumen.jsx`
 
@@ -393,3 +393,57 @@ por día = libre ÷ días hasta el próximo ingreso
 - La revisión legal por una persona.
 - Si hace falta, activar el borrado de usuarios en la consola de Neon.
 - Confirmar que la publicación va solo a producción (`main`), como siempre.
+
+---
+
+## 8. Limpieza de aspecto de plantilla (18 de diciembre de 2026)
+
+Revisión hecha sobre la app con datos de ejemplo, en celular (360 y 375 px), tableta (800 px) y PC (1366 px), con la barra abierta y contraída.
+
+### Lo que se retiró
+
+| Elemento | Dónde estaba | Por qué | Qué lo reemplaza |
+|---|---|---|---|
+| Números 1 a 6 junto a cada sección | Barra lateral del PC | Ruido de plantilla: se leían como contadores | El atajo sigue funcionando y se ve en el aviso al pasar el mouse («Inicio · tecla 1») |
+| Tarjeta «Libre por día» de abajo | Barra lateral del PC | Repetía el número de Inicio en todas las pantallas | Nada: el monto vive en Inicio |
+| «Todo guardado» en la esquina | Barra lateral del PC | Competía con el contenido | Va bajo «Mis Finanzas», igual que en el celular; en la barra contraída queda solo el ícono |
+| Ojo suelto junto a la tarjeta | Barra lateral del PC | Sin etiqueta, colgado de la tarjeta | Una fila del menú, «Ocultar cifras» / «Mostrar cifras» (tecla H) |
+| «Tus cuentas» | Inicio | Repetía las cuentas que ya están arriba de Movimientos y el total del cálculo | El total sigue en «Cómo se calcula»; cada cuenta, en Movimientos |
+| «Registrar compra» | Cabecera de Tarjeta | Duplicaba «Registrar»: estando en Tarjeta ya abre una compra con tarjeta | «Registrar» del menú (y la invitación de la lista vacía) |
+| «Repartido en N días… $X al día» | Cálculo de Inicio | Era la tercera vez que salía el monto por día | La línea grande de arriba |
+| «Tienes $X · de la tarjeta, lo tuyo: $Y» | Inicio en PC | Repetía las dos primeras líneas del cálculo, que en el PC se ve abierto | Se deja solo en el celular, donde el cálculo va plegado |
+| «+$X en la tarjeta» en cada persona | Te deben (Inicio y Movimientos) | Segunda deuda metida en la fila de otra vista | La pestaña «Total», el resumen «Y $X más en la tarjeta» y, dentro de la persona, «Ver su deuda total» |
+
+### Textos reescritos
+
+- Inicio, monto por día: «≈ $120.348 al día hasta el 10 ene (23 días)» → «$120.347 al día durante 23 días, hasta el 10 ene.»
+- Inicio, celular: «Tienes $3.002.000 · de la tarjeta, lo tuyo: $234.000» → «Tienes $3.002.000 y debes $234.000 de la tarjeta.»
+- Tarjeta en Inicio: «Tarjeta al día · cierra en 4 días / llevas en este ciclo (solo lo tuyo)» → «La tarjeta cierra en 4 días / Lo tuyo en este ciclo». Con corte vencido: «Pagas la tarjeta el 14 ene».
+- Hoja Registrar: «Después te quedan ≈ $X al día» → «Te quedarían $X al día».
+- Presupuesto: «Unos $14.429 por día» → «$14.428 por día». La proyección por categoría se redondea a miles («unos $579.000» y no «unos $578.667»), porque es una estimación.
+
+### Cálculos revisados y una diferencia encontrada
+
+- **Diferencia (corregida):** el monto por día se redondeaba hacia arriba (`Math.round`). Con los datos de ejemplo, $120.348 × 23 días = $2.768.004, $4 más de lo libre ($2.768.000). Lo mismo pasaba en Presupuesto ($202.000 ÷ 14 = $14.428,57, se mostraba $14.429) y en la línea de la hoja Registrar. Ahora los tres redondean hacia abajo, y `check-finance` comprueba que el monto por día multiplicado por los días nunca pase de lo libre.
+- **Cuadran, sin cambios:**
+  - Libre para gastar: $3.002.000 en cuentas − $234.000 tuyos en la tarjeta = $2.768.000.
+  - Tu mes: entró $2.460.000 − salió $1.578.000 = te quedó $882.000.
+  - Tarjeta: deuda tuya $234.000 (igual en Inicio y en Tarjeta).
+  - Te deben de la tarjeta: $242.000 = $120.000 (Mamá) + $80.000 (Andrés) + $42.000 (Laura), solo lo pendiente.
+  - «Ocupado por otras personas» en el cupo: $487.000. Incluye lo que ya te pagaron pero sigue en ciclos sin pagar al banco. Es correcto: el cupo se libera cuando pagas la tarjeta, no cuando la persona te paga a ti.
+  - Presupuesto: $710.000 − $508.000 = $202.000. Ocio pasó su límite por $14.000 y eso se descuenta del total (no se esconde).
+- Los saldos negativos se siguen mostrando con su signo; no se tocó nada de eso.
+
+### Vasos y Lista con límites superados
+
+- Vasos: el que se pasa dice «Te pasaste $14.000» encima, en rojo. Contraste 6,9:1 sobre el panel. Los montos «/ $60.000» dan 6,7:1. Todo pasa el mínimo de 4,5:1.
+- Lista: barra roja llena, aviso «Te pasaste por $14.000» con ícono, y «123% usado». No depende solo del color.
+- Ocio es verde (`#a5d6a7`) y las cuentas con el violeta viejo se corrigen solas (`fixCats`): el violeta queda solo para la plata de otros.
+
+### Verificación
+
+- `npm run lint` (ESLint): sin errores. El proyecto ya tiene linter. **No hay typecheck:** la app es JavaScript sin TypeScript.
+- `npm run check` (`scripts/check-finance.mjs`): todo bien, con la nueva comprobación del monto por día.
+- `npm run build`: compila.
+- Navegador, sin errores en la consola. Sin desbordes horizontales en 360, 375, 800 y 1366 px. Barra lateral abierta y contraída, sin aplastarse.
+- Se respetó la regla de la barra fija: ningún botón aparece o desaparece según la pestaña.

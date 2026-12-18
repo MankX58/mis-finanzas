@@ -278,7 +278,8 @@ console.log('check-finance: exportar la tarjeta ok')
   const goals = [{ id: 'g', saved: 200000 }]
   const f = freeToSpend({ total: 3000000, tx, card, cardTx, cardPaid: {}, debts, goals }, t)
   assert.deepEqual([f.cardOwn, f.quotas, f.saved, f.free, f.days], [100000, 200000, 200000, 2500000, 14])   // la cuota del 20 y la atrasada del 5 dic
-  assert.equal(f.perDay, Math.round(2500000 / 14))
+  assert.equal(f.perDay, Math.floor(2500000 / 14))
+  assert.ok(f.perDay * f.days <= f.free, 'lo de cada día, sumado, no se pasa de lo libre')
   const later = freeToSpend({ total: 0, tx: [], debts: [{ id: 'd', amount: 900000, quota: 150000, day: 10, date: '2026-12-12' }], pay: { mode: 'day', day: 2 } }, t)
   assert.equal(later.quotas, 0)                                          // vence el 10 ene, después del pago del 2 ene
   // modo discreto: ninguna cifra sale en claro

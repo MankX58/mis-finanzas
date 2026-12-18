@@ -400,5 +400,5 @@ export function freeToSpend({ total, tx, card, cardTx = [], cardPaid = {}, debts
   const saved = goals.reduce((a, g) => a + (g.saved || 0), 0)
   const free = total - cardOwn - quotas - saved
   const days = Math.max(1, diffDays(t, next.date))
-  return { free, perDay: Math.round(free / days), days, next: next.date, source: next.source, day: next.day, total, cardOwn, quotas, saved }
+  return { free, perDay: Math.floor(free / days), days, next: next.date, source: next.source, day: next.day, total, cardOwn, quotas, saved }
 }

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { Archive, ArchiveRestore, ArrowDownWideNarrow, ArrowUpDown, ArrowUpNarrowWide, CalendarArrowDown, CalendarArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, CreditCard, Download, HandCoins, Pencil, Plus, SlidersHorizontal, Trash2, User, Users, RotateCcw, ShoppingBag, X, Layers, Search } from 'lucide-react'
+import { Archive, ArchiveRestore, ArrowDownWideNarrow, ArrowUpDown, ArrowUpNarrowWide, CalendarArrowDown, CalendarArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, CreditCard, Download, HandCoins, Pencil, SlidersHorizontal, Trash2, User, Users, RotateCcw, ShoppingBag, X, Layers, Search } from 'lucide-react'
 import CreditCardFace from '../components/CreditCardFace'
 import { Empty, Money, Seg, Sheet, Tabs } from '../components/ui'
 import { ExportSheet } from '../components/Sheets'
@@ -167,10 +167,9 @@ export default function Tarjeta({ tx = [], onEditPayment, card, cardTx, cardPaid
 
   return (
     <div className="view tarjeta-view">
+      {/* Sin botón propio de «Registrar compra»: el «Registrar» del menú, estando aquí, ya abre una compra con tarjeta */}
       <header className="pagehead rise">
         <div><h1>Tarjeta</h1><p>Cuánto pagas tú, cuánto es de otros y cuándo vence.</p></div>
-        <span className="spacer" />
-        <button className="btn btn-brass" onClick={() => onAdd()}><Plus aria-hidden="true" />Registrar compra</button>
       </header>
 
       <div className="card-top">

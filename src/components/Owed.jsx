@@ -5,7 +5,7 @@ import { fmt, hexAlpha, dayShort, cycleOf, owedBy } from '../finance'
 
 const VIEWS = [{ value: 'tx', label: 'Gastos' }, { value: 'card', label: 'Tarjeta' }, { value: 'all', label: 'Total' }]
 const OTHER = { tx: 'card', card: 'tx' }
-const IN = { tx: 'en gastos', card: 'en la tarjeta' }           // «+$X en la tarjeta»
+const IN = { tx: 'en gastos', card: 'en la tarjeta' }           // «Y $X más en la tarjeta»
 const GROUP = { tx: 'De tus gastos', card: 'De la tarjeta' }
 
 /** «Te deben», en Inicio y en Movimientos: una fila por persona. Los gastos que pagaste por otros y las compras
@@ -72,14 +72,13 @@ export default function OwedPanel({ people, view: wanted, onView, limit = 4, car
           const groups = view === 'all' || whole ? ['tx', 'card'].filter(s => rows.some(t => t.src === s)) : []   // en el total, cada deuda sigue bajo su título
           return (
             <div key={p.key} className={`person ${isOpen ? 'open' : ''} ${i >= SHOW ? 'person-more' : ''}`} style={i >= SHOW ? { '--i': i - SHOW } : undefined}>
-              <button className={`person-top ${also > 0 ? 'has-also' : ''}`} onClick={() => { setOpen(isOpen ? null : p.key); setShowPaid(false); setFull(null) }} aria-expanded={isOpen}>
+              <button className="person-top" onClick={() => { setOpen(isOpen ? null : p.key); setShowPaid(false); setFull(null) }} aria-expanded={isOpen}>
                 <span className="avatar" aria-hidden="true" style={{ background: hexAlpha(p.color, .22), color: 'var(--text)', boxShadow: `inset 0 0 0 1.5px ${hexAlpha(p.color, .7)}` }}>{p.name.slice(0, 1).toUpperCase()}</span>
                 <span className="person-info">
                   <b>{p.name}</b>
                   <span className="muted">{pend.length ? `${pend.length} pendiente${pend.length !== 1 ? 's' : ''}` : 'Al día'}{p.settled > 0 && !also ? ` · pagó ${fmt(p.settled)}` : ''}</span>
                 </span>
                 <span className={`person-amt ${p.pending > 0 ? 'num' : 'muted'}`}>{p.pending > 0 ? fmt(p.pending) : 'Al día'}</span>
-                {also > 0 && <span className="person-also">{whole ? 'Deuda total, gastos y tarjeta' : `+${fmt(also)} ${IN[other]}`}</span>}
                 <ChevronRight className="chev" aria-hidden="true" />
               </button>
               {isOpen && shownOpen === part.key && (

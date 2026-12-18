@@ -44,9 +44,9 @@ const rememberCat = (kind, id) => { try { if (id) localStorage.setItem('mf_last_
 /** Cuánto te quedaría libre por día después de anotar esto (`delta` resta si es gasto tuyo, suma si es ingreso). */
 function AfterLine({ free, delta }) {
   if (!free || !delta) return null
-  const perDay = Math.round((free.free + delta) / free.days)
-  return <p className="hint after-line" aria-live="polite">{perDay >= 0
-    ? <>Después te quedan ≈ <b className="num">{fmt(perDay)}</b> al día hasta el {dayShort(free.next)}.</>
+  const left = free.free + delta, perDay = Math.floor(left / free.days)   // igual que en Inicio: hacia abajo, nunca se pasa
+  return <p className="hint after-line" aria-live="polite">{left >= 0
+    ? <>Te quedarían <b className="num">{fmt(perDay)}</b> al día hasta el {dayShort(free.next)}.</>
     : <>Con esto te pasas de lo que tienes libre hasta el {dayShort(free.next)}.</>}</p>
 }
 
