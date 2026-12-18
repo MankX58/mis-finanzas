@@ -1,4 +1,4 @@
-import { startTransition, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { startTransition, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Search, ReceiptText, Target, Check, ChevronDown, ArrowUpDown, X, Wallet, Download } from 'lucide-react'
 import MonthHead, { MonthSwitch } from '../components/MonthHead'
 import TxRow, { TransferRow } from '../components/TxRow'
@@ -43,7 +43,31 @@ export default function Movimientos({ people = [], card, onSettleAllOwed, onEdit
 }
 
 function Lista({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, cats, getCat, filters, setFilters, onEdit, onEditTransfer, onDelete, onSettle, onAdd }) {
-  const [pick, setPick] = useState(null)          // qué filtro está abierto: 'period' · 'type' · 'cat' · 'sort'
+  // Filtro abierto: { id, wide, anchor }. En el PC es un menú bajo su botón; en el celular, una hoja desde abajo.
+  const [pick, setPick] = useState(null)
+  const menuRef = useRef(null), closedAt = useRef({})
+  const openPick = (id, anchor) => {
+    // el clic que cerró el menú (tocando su propio botón) no lo vuelve a abrir
+    if (pick?.id === id || (closedAt.current.id === id && Date.now() - closedAt.current.t < 300)) return setPick(null)
+    setPick({ id, anchor, wide: matchMedia('(min-width:640px)').matches })
+  }
+  useLayoutEffect(() => {
+    const m = menuRef.current
+    if (!pick?.wide || !m) return
+    m.showPopover()   // capa superior nativa: se cierra sola al hacer clic afuera o con Esc
+    const place = () => {
+      const a = pick.anchor.getBoundingClientRect()
+      m.style.top = a.bottom + 6 + 'px'
+      m.style.left = Math.max(8, Math.min(a.left, innerWidth - m.offsetWidth - 8)) + 'px'
+    }
+    place()
+    const onToggle = e => { if (e.newState === 'closed') { closedAt.current = { id: pick.id, t: Date.now() }; setPick(null) } }
+    const shut = () => m.matches(':popover-open') && m.hidePopover()
+    m.addEventListener('toggle', onToggle)
+    addEventListener('resize', shut)
+    addEventListener('scroll', place, { passive: true })
+    return () => { m.removeEventListener('toggle', onToggle); removeEventListener('resize', shut); removeEventListener('scroll', place) }
+  }, [pick])
   const [searching, setSearching] = useState(false) // en el celular la búsqueda se abre con la lupa
   const [exporting, setExporting] = useState(false)
   // Orden: por fecha (agrupado por día) o del monto mayor al menor (una sola lista). Se recuerda en este dispositivo.
@@ -155,7 +179,7 @@ function Lista({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, 
         <div className="fchips" role="group" aria-label="Filtros">
           <button type="button" className="chip search-open" onClick={openSearch} aria-label="Buscar"><Search aria-hidden="true" /></button>
           {FILTERS.map(({ id, on, label, dot, Icon, aria }) => (
-            <button key={id} type="button" className={`chip fchip ${label ? '' : 'is-icon'}`} aria-pressed={on} aria-haspopup="dialog" onClick={() => setPick(id)} aria-label={label ? undefined : aria} title={aria}>
+            <button key={id} type="button" className={`chip fchip ${label ? '' : 'is-icon'}`} aria-pressed={on} aria-haspopup="dialog" onClick={e => openPick(id, e.currentTarget)} aria-label={label ? undefined : aria} title={aria}>
               {Icon && <Icon aria-hidden="true" />}{dot && <i className="dot" style={{ background: dot }} aria-hidden="true" />}{label}{label && <ChevronDown className="fchip-v" aria-hidden="true" />}
             </button>
           ))}
@@ -200,8 +224,13 @@ function Lista({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, 
       )}
       {left > 0 && <button ref={moreRef} className="btn btn-ghost list-more" onClick={more}>Ver más movimientos ({left})</button>}
 
-      <Sheet open={!!pick} onClose={() => setPick(null)} title={PICK_TITLE[pick]}>
-        <Picker pick={pick} type={type} cat={cat} month={month} sort={sort} setSort={setSort} options={options} set={set} close={() => setPick(null)} />
+      {pick?.wide && (
+        <div ref={menuRef} popover="auto" className="fmenu">
+          <Picker pick={pick.id} type={type} cat={cat} month={month} sort={sort} setSort={setSort} options={options} set={set} close={() => setPick(null)} />
+        </div>
+      )}
+      <Sheet open={!!pick && !pick.wide} onClose={() => setPick(null)} title={PICK_TITLE[pick?.id]}>
+        <Picker pick={pick?.id} type={type} cat={cat} month={month} sort={sort} setSort={setSort} options={options} set={set} close={() => setPick(null)} />
       </Sheet>
       <ExportSheet open={exporting} onClose={() => setExporting(false)} tx={tx} transfers={transfers} cardTx={cardTx} accounts={accounts} getCat={getCat} />
     </>

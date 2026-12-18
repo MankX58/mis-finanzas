@@ -561,3 +561,18 @@
   .toolbar.searching .search-close{display:grid}
   .toolbar.searching .fchips{display:none}
 }
+/* Menú desplegable de un filtro (PC y tablet) */
+.fmenu{position:fixed;inset:auto;margin:0;min-width:220px;max-width:300px;max-height:min(60vh,440px);overflow:auto;padding:6px;
+  background:var(--ink-1);color:var(--text);border:1px solid var(--line-2);border-radius:14px;box-shadow:0 14px 40px rgba(0,0,0,.45)}
+.fmenu:popover-open{animation:fmenuIn .16s var(--ease)}
+@keyframes fmenuIn{from{opacity:0;transform:translateY(-4px)}}
+.fmenu .filters{gap:6px;margin:0}
+.fmenu .set-rows{border:0;background:none;border-radius:0}
+.fmenu .set-rows>li+li{border-top:0}
+.fmenu .set-row{min-height:42px;padding:8px 12px;border-radius:9px;gap:10px}
+.fmenu .set-row-txt b{font-weight:500;font-size:.95rem}
+.fmenu .set-row[aria-checked=true] b{font-weight:600}
+.fmenu .set-check{width:18px;height:18px}
+.fmenu .monthsw{padding:4px 6px 0}
+.fmenu .actions{position:static;margin:4px 0 0;padding:0;border:0;background:none}
+.fmenu .actions .btn{min-height:40px}
