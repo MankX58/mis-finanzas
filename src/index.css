@@ -274,7 +274,7 @@ h1,h2,h3{text-wrap:balance}
 .pagehead h1{font-family:var(--sans);font-weight:600;font-size:clamp(1.75rem,5vw,2.25rem);line-height:1.05;letter-spacing:-.03em}
 .pagehead p{color:var(--text-2);margin-top:6px;max-width:46ch}
 .pagehead .spacer{flex:1}
-.monthsw{display:inline-flex;align-items:center;gap:2px;max-width:100%;background:var(--ink-1);border:1px solid var(--line);border-radius:99px;padding:3px}
+.monthsw{display:inline-flex;align-items:center;gap:6px;max-width:100%;background:var(--ink-1);border:1px solid var(--line);border-radius:99px;padding:4px}   /* el círculo al pasar el mouse no toca el borde ni el mes */
 .monthsw b{min-width:0;flex:1;padding:0 4px;text-align:center;font-weight:600;font-size:.94rem;white-space:nowrap}
 .monthsw b::first-letter,.cap::first-letter{text-transform:uppercase}
 .monthsw .icon-btn{border-radius:99px}

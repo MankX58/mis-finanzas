@@ -328,7 +328,7 @@
 .owed-cycle-foot svg{width:16px;height:16px}
 .owed-clear{display:flex;align-items:center;gap:8px;padding:6px 2px;color:var(--text-2)}
 .owed-clear svg{width:18px;height:18px;color:var(--good)}
-.owed-archive{justify-self:start;color:var(--text-2)}
+.owed-archive{justify-self:start;margin-top:12px;color:var(--text-2)}   /* aparte de la última persona */
 .owed-archive svg{width:18px;height:18px}
 @media (max-width:519px){
   /* celular: estado arriba, fechas y monto en la misma línea, quién debe abajo */
@@ -605,3 +605,7 @@
 .sheet .picker-search{position:sticky;top:0;z-index:1;margin:0 -4px;padding:4px 4px 8px;background:var(--ink-1)}
 .opt-more{justify-self:start;margin:2px 0 4px 4px;color:var(--text-2)}
 .opt-more svg{width:16px;height:16px}
+/* Un selector de vista justo debajo de un panel (Lista / Vasos) lleva aire arriba, como lo tiene abajo */
+.panel + .tabs{margin-top:16px}
+/* Tarjeta en PC: ocupa todo el ancho de su columna, alineada con «Deuda tuya» de abajo */
+@media (min-width:900px){.card-aside .ccard{max-width:none}}
