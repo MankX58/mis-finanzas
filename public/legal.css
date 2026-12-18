@@ -16,7 +16,7 @@ header{margin:40px 0 8px}
 h1{font-size:clamp(1.75rem,5vw,2.375rem);line-height:1.15;letter-spacing:-.02em;font-weight:700;text-wrap:balance}
 .meta{margin-top:10px;color:var(--muted);font-size:.9375rem}
 .lead{margin-top:20px;color:var(--text-2);font-size:1.0625rem}
-.keys{margin-top:24px;padding:18px 20px;border:1px solid var(--line);border-left:3px solid var(--mark);border-radius:4px 14px 14px 4px;background:var(--panel)}
+.keys{margin-top:24px;padding:18px 20px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
 .keys p{color:var(--text-2)}
 .keys ul{margin-top:8px}
 main{margin-top:12px}

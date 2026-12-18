@@ -1,0 +1,35 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "public/privacidad.html"
+        ],
+        "createdAt": "2026-12-18T07:01:27.007Z",
+        "reason": "Claude: #f5f2ea es el papel de la marca aprobada (nota de memoria sistema-de-marca-anuncios), solo en modo claro de las páginas legales"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "public/terminos.html"
+        ],
+        "createdAt": "2026-12-18T07:01:27.148Z",
+        "reason": "Claude: #f5f2ea es el papel de la marca aprobada (nota de memoria sistema-de-marca-anuncios), solo en modo claro de las páginas legales"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "public/legal.css"
+        ],
+        "createdAt": "2026-12-18T07:01:27.292Z",
+        "reason": "Claude: #f5f2ea es el papel de la marca aprobada (nota de memoria sistema-de-marca-anuncios), solo en modo claro de las páginas legales"
+      }
+    ]
+  }
+}
