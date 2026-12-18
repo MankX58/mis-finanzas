@@ -21,7 +21,7 @@ function Glass({ cat, spent, limit, index, onPick }) {
   return (
     <button className={`glass ${over ? 'over' : ''}`} onClick={onPick} aria-label={`${cat.name}: ${fmt(spent)} de ${fmt(limit)}. ${over ? 'Límite superado' : `Quedan ${fmt(left)}`}. Editar`}
       style={{ '--i': index }}>
-      <span className={`glass-pct ${over ? 'bad' : warn ? 'warn' : ''}`}>{over ? <>Te pasaste <span className="num">{fmt(spent - limit)}</span></> : <><span className="num">{Math.round(ratio * 100)}%</span> usado</>}</span>
+      <span className={`glass-pct ${over ? 'bad' : warn ? 'warn' : ''}`}><span>{over ? <>Te pasaste <span className="num">{fmt(spent - limit)}</span></> : <><span className="num">{Math.round(ratio * 100)}%</span> usado</>}</span></span>
 
       <svg viewBox="0 0 80 156" width="88" height="172" aria-hidden="true">
         <defs><clipPath id={uid}><path d={GLASS} /></clipPath></defs>

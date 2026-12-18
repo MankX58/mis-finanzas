@@ -93,7 +93,7 @@
 .glass{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 4px 12px;border-radius:18px;width:100%;
   transition:transform .4s var(--snap),background .25s;animation:rise .8s var(--ease) both;animation-delay:calc(var(--i) * 80ms)}
 .glass:hover{background:var(--ink-2)}
-.glass-pct{font-weight:650;font-size:.8125rem;color:var(--text-2);text-align:center;line-height:1.3}
+.glass-pct{font-weight:650;font-size:.8125rem;color:var(--text-2);text-align:center;line-height:1.3;min-height:2.6em;display:flex;align-items:flex-end;justify-content:center}   /* dos líneas para todos: «Te pasaste $X» no baja su vaso */
 .glass-pct.warn{color:var(--warn)}.glass-pct.bad{color:var(--alert)}
 .glass-name{display:flex;align-items:center;gap:6px;font-size:.85rem;font-weight:650}
 .glass-name i{width:8px;height:8px;border-radius:50%}
