@@ -248,7 +248,7 @@ function Picker({ pick, stats, type, cat, month, sort, setSort, options, set, cl
     onPick = v => choose(() => set({ cat: v }))
     items = [
       { v: '', l: 'Todas', sub: count(st('')), Icon: Layers },
-      ...options.map(c => ({ v: c.id, l: c.name, sub: count(st(c.id)), amt: st(c.id) && fmt(st(c.id).sum), color: c.color, n: st(c.id)?.sum || 0 }))
+      ...options.map(c => ({ v: c.id, l: c.name, sub: count(st(c.id)), amt: st(c.id) && fmt(st(c.id).sum), color: c.color, n: st(c.id)?.sum || 0, empty: !st(c.id) }))
         .sort((a, b) => b.n - a.n || a.l.localeCompare(b.l)),
     ]
   } else {
@@ -257,7 +257,7 @@ function Picker({ pick, stats, type, cat, month, sort, setSort, options, set, cl
     items = SORTS.map(([v, l]) => ({ v, l, sub: SORT_INFO[v][1], Icon: SORT_INFO[v][0] }))
   }
   return (
-    <OptionList label={PICK_TITLE[pick]} items={items} value={value} onPick={onPick} search={pick === 'cat' && 'Buscar categoría'}>
+    <OptionList label={PICK_TITLE[pick]} items={items} value={value} onPick={onPick} search={pick === 'cat' && 'Buscar categoría'} empty="sin movimientos">
       {pick === 'period' && period === 'otro' && <>
         <MonthSwitch month={month} setMonth={m => set({ month: m })} />
         <div className="actions"><button type="button" className="btn btn-brass" onClick={close}>Listo</button></div>

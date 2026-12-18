@@ -553,7 +553,7 @@
 @media (max-width:639px){
   /* celular: buscador y ordenar arriba; debajo los tres filtros del mismo ancho, enteros y sin deslizar */
   .toolbar{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px 6px}
-  .toolbar .search{grid-column:1/6;grid-row:1}
+  .toolbar>.search{grid-column:1/6;grid-row:1}
   .fchips{display:contents}
   .fchip{min-width:0;justify-content:center;padding:0 6px;gap:4px;border-radius:12px;grid-column:span 2}
   .fchips>.fchip:first-child{grid-column:6;grid-row:1;padding:0;width:auto}
@@ -601,3 +601,7 @@
 /* Compras de la tarjeta: el mismo buscador y filtros, dentro de su panel */
 .buys-tools{margin:4px 0 12px}
 @media (max-width:639px){.buys-tools .fchip:not(:first-child){grid-column:span 3}}
+/* Listas largas: el buscador queda fijo arriba también en la hoja del celular */
+.sheet .picker-search{position:sticky;top:0;z-index:1;margin:0 -4px;padding:4px 4px 8px;background:var(--ink-1)}
+.opt-more{justify-self:start;margin:2px 0 4px 4px;color:var(--text-2)}
+.opt-more svg{width:16px;height:16px}

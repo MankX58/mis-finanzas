@@ -67,15 +67,21 @@ export function FilterChips({ filters, title, children }) {
   )
 }
 
-/** Lista de una sola elección con ✓: cada opción dice qué hay detrás (sub y monto). Con muchas opciones, buscador.
- *  items: [{ v, l, sub, amt, Icon, color, cls }] · la opción v === '' («Todas») se esconde al buscar. */
-export function OptionList({ label, items, value, onPick, search, children }) {
+/** Lista de una sola elección con ✓: cada opción dice qué hay detrás (sub y monto).
+ *  Con muchas opciones (decenas de personas o categorías): buscador fijo arriba, y las vacías se juntan al final
+ *  en «Ver N más» para que lo que sí tiene movimientos quede a la mano.
+ *  items: [{ v, l, sub, amt, Icon, color, cls, empty }] · la opción v === '' («Todas») se esconde al buscar. */
+export function OptionList({ label, items, value, onPick, search, empty, children }) {
   const [qc, setQc] = useState('')
+  const [all, setAll] = useState(false)
   const f = fold(qc)
-  const shown = f ? items.filter(o => o.v !== '' && fold(o.l).includes(f)) : items
+  const found = f ? items.filter(o => o.v !== '' && fold(o.l).includes(f)) : items
+  const many = items.length > 9
+  const folded = many && !f && !all ? found.filter(o => o.empty && o.v !== value) : []
+  const shown = folded.length > 1 ? found.filter(o => !folded.includes(o)) : found
   return (
     <div className="filters picker">
-      {search && items.length > 9 && (
+      {search && many && (
         <label className="search picker-search">
           <Search aria-hidden="true" />
           <input className="input" type="search" placeholder={search} value={qc} onChange={e => setQc(e.target.value)} autoFocus={hasMouse()} aria-label={search} />
@@ -92,6 +98,11 @@ export function OptionList({ label, items, value, onPick, search, children }) {
         ))}
         {!shown.length && <li className="opt-none">Nada se llama así.</li>}
       </ul>
+      {folded.length > 1 && (
+        <button type="button" className="btn btn-ghost btn-sm opt-more" onClick={() => setAll(true)}>
+          Ver {folded.length} más{empty ? ` ${empty}` : ''}<ChevronDown aria-hidden="true" />
+        </button>
+      )}
       {children}
     </div>
   )

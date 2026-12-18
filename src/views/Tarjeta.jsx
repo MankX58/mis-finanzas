@@ -106,6 +106,15 @@ export default function Tarjeta({ tx = [], onEditPayment, card, cardTx, cardPaid
   const cyclePeople = peopleSummary(cyc.items)
   const cycleCats = [...new Set(cyc.items.map(t => t.category))].map(id => getCat('expense', id))
   const listTotal = list.reduce((a, t) => a + t.amount, 0)
+  // Por día, como en Movimientos; ordenadas por monto van en una sola lista
+  const byAmount = sort === 'monto' || sort === 'menor'
+  const groups = []
+  for (const t of list) {
+    const g = groups[groups.length - 1]
+    if (!byAmount && g?.date === t.date) g.items.push(t)
+    else if (!byAmount || !g) groups.push({ date: byAmount ? '' : t.date, items: [t] })
+    else g.items.push(t)
+  }
   const filtered = filter !== 'all' || !!catF || !!q
   const clearFilters = () => { setFilter('all'); setCatF(''); setQ('') }
   // Filtros a la vista, igual que en Movimientos: el ciclo ya es el periodo, así que aquí van «De quién» y «Categoría».
@@ -131,15 +140,15 @@ export default function Tarjeta({ tx = [], onEditPayment, card, cardTx, cardPaid
     const choose = f => v => { f(v); close() }
     if (id === 'sort') return <OptionList label="Ordenar por" value={sort} onPick={choose(setSort)}
       items={CARD_SORTS.map(([v, l, sub, Icon]) => ({ v, l, sub, Icon }))} />
-    if (id === 'who') return <OptionList label="De quién" value={filter} onPick={choose(setFilter)} search="Buscar persona" items={[
+    if (id === 'who') return <OptionList label="De quién" value={filter} onPick={choose(setFilter)} search="Buscar persona" empty="sin compras" items={[
       { v: 'all', l: 'Todas', sub: n(st['']), Icon: Layers },
       { v: 'own', l: 'Mías', sub: n(st.own), amt: amt(st.own), color: 'var(--own)' },
       ...(cyclePeople.length ? [{ v: 'ext', l: 'De otras personas', sub: n(st.ext), amt: amt(st.ext), color: 'var(--ext)' }] : []),
-      ...cyclePeople.map(p => ({ v: p.key, l: p.name, sub: n(st[p.key]), amt: amt(st[p.key]), Icon: User, cls: 'is-ext', s: st[p.key]?.sum || 0 })).sort((a, b) => b.s - a.s),
+      ...cyclePeople.map(p => ({ v: p.key, l: p.name, sub: n(st[p.key]), amt: amt(st[p.key]), Icon: User, cls: 'is-ext', s: st[p.key]?.sum || 0, empty: !st[p.key] })).sort((a, b) => b.s - a.s),
     ]} />
-    return <OptionList label="Categoría" value={catF} onPick={choose(setCatF)} search="Buscar categoría" items={[
+    return <OptionList label="Categoría" value={catF} onPick={choose(setCatF)} search="Buscar categoría" empty="sin compras" items={[
       { v: '', l: 'Todas', sub: n(st['']), Icon: Layers },
-      ...cycleCats.map(c => ({ v: c.id, l: c.name, sub: n(st[c.id]), amt: amt(st[c.id]), color: c.color, s: st[c.id]?.sum || 0 })).sort((a, b) => b.s - a.s || a.l.localeCompare(b.l)),
+      ...cycleCats.map(c => ({ v: c.id, l: c.name, sub: n(st[c.id]), amt: amt(st[c.id]), color: c.color, s: st[c.id]?.sum || 0, empty: !st[c.id] })).sort((a, b) => b.s - a.s || a.l.localeCompare(b.l)),
     ]} />
   }
   const usedPct = card.limit > 0 ? Math.min(co.usedTotal / card.limit, 1) : 0
@@ -267,17 +276,24 @@ export default function Tarjeta({ tx = [], onEditPayment, card, cardTx, cardPaid
               {cyc.items.length ? 'Prueba con otra palabra o quita los filtros.' : `Las compras entre el ${dayShort(start)} y el ${dayShort(cut)} aparecen aquí.`}
             </Empty>
           ) : (
+            groups.map((g, gi) => {
+              // el total del día es lo tuyo; lo de otras personas se ve en violeta en su fila
+              const own = g.items.reduce((a, t) => a + (t.who ? 0 : t.amount), 0)
+              const title = g.date ? dayLabel(g.date) : sort === 'monto' ? 'De la compra mayor a la menor' : 'De la compra menor a la mayor'
+              return (
+            <section key={g.date || 'monto'} className="daygroup" aria-label={title}>
+              <h3><span>{title}</span><i aria-hidden="true" />{g.date && own > 0 && <em className="num">{fmt(own)}</em>}</h3>
             <div className="txlist">
-              {list.map((t, i) => {
+              {g.items.map((t, i) => {
                 const cat = getCat('expense', t.category)
                 const whose = t.who ? `${t.who} ${t.settled ? 'ya pagó' : 'te debe'}` : 'Mía'
                 return (
-                  <div key={t.id} className="txrow rise" style={{ '--i': Math.min(i, 8) * .5 }}>
+                  <div key={t.id} className="txrow rise" style={{ '--i': Math.min(gi + i, 8) * .5 }}>
                     <button className="txrow-main" onClick={() => onEdit(t.id)} aria-label={`${t.note || cat.name}, ${fmt(t.amount)}, ${cat.name}, ${whose}, ${dayLabel(t.date)}. Editar`}>
                       <span className={`txrow-ico ${t.who ? 'is-ext' : 'is-out'}`} aria-hidden="true">{t.who ? <User /> : <CreditCard />}</span>
                       <span className="txrow-info">
                         <span className="txrow-name">{t.note || cat.name}</span>
-                        <span className="txrow-meta"><i className="dot" style={{ background: t.who ? 'var(--ext)' : 'var(--own)' }} aria-hidden="true" /><span>{whose} · {cat.name} · {dayLabel(t.date)}</span></span>
+                        <span className="txrow-meta"><i className="dot" style={{ background: t.who ? 'var(--ext)' : 'var(--own)' }} aria-hidden="true" /><span>{whose} · {cat.name}{g.date ? '' : ` · ${dayLabel(t.date)}`}</span></span>
                       </span>
                       <span className={`txrow-amt num ${t.who && t.settled ? 'muted done' : ''}`}>{fmt(t.amount)}</span>
                     </button>
@@ -290,6 +306,9 @@ export default function Tarjeta({ tx = [], onEditPayment, card, cardTx, cardPaid
                 )
               })}
             </div>
+            </section>
+              )
+            })
           )}
         </section>
       )}
