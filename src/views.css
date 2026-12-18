@@ -538,11 +538,11 @@
 .set-shell .set-row,.set-shell .set-profile{min-height:52px}
 @media (max-width:639px){.pagehead:has(>.head-link){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;column-gap:12px}.pagehead:has(>.head-link) .spacer{display:none}.pagehead:has(>.head-link) p{display:none}.head-link{margin-top:2px}}
 
-/* Filtros: secciones con título y una línea entre ellas */
-.filters{display:grid}
-.fsec{display:grid;gap:12px;padding:18px 0;border-top:1px solid var(--line)}
-.fsec:first-child{border-top:0;padding-top:2px}
-.fsec h3{font-family:var(--sans);font-size:1rem;font-weight:600}
-.fsec .monthsw{justify-self:start}
-.periods{display:grid;grid-template-columns:1fr 1fr}.periods .chip{justify-content:center}
-@media (min-width:640px){.periods{grid-template-columns:repeat(4,1fr)}}
+/* Filtros: el tipo arriba y filas con su valor; cada fila abre una lista de una sola elección */
+.filters{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-bottom:8px}
+.fval{flex:none;max-width:55%;display:inline-flex;align-items:center;gap:8px;color:var(--text-2);font-size:.95rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fval .dot{width:10px;height:10px;border-radius:50%;flex:none}
+.fsub-top{display:flex;align-items:center;gap:6px;margin:-8px 0 -4px -10px}.fsub-top h3{font-family:var(--sans);font-size:1.1rem;font-weight:600}
+.set-check{flex:none;width:20px;height:20px;color:var(--brass)}
+.set-row[aria-checked=true] b{color:var(--text)}
+.filters .monthsw{justify-self:start}

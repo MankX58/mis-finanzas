@@ -1,5 +1,5 @@
 import { startTransition, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { Search, ReceiptText, Target, X, Wallet, SlidersHorizontal, ArrowDownRight, ArrowUpRight, Download } from 'lucide-react'
+import { Search, ReceiptText, Target, Check, ChevronLeft, ChevronRight, X, Wallet, SlidersHorizontal, ArrowDownRight, ArrowUpRight, Download } from 'lucide-react'
 import MonthHead, { MonthSwitch } from '../components/MonthHead'
 import TxRow, { TransferRow } from '../components/TxRow'
 import OwedPanel from '../components/Owed'
@@ -8,6 +8,8 @@ import { ExportSheet } from '../components/Sheets'
 import { CARD_CAT, fmt, fmtSigned, dayLabel, monthTitle, thisMonth, shiftMonth, owedBy, ld, sv, totalOf } from '../finance'
 
 const PAGE = 40, ANIM = 12
+const SORTS = [['fecha', 'Más recientes'], ['antiguos', 'Más antiguos'], ['monto', 'Monto mayor'], ['menor', 'Monto menor']]
+const BY_AMOUNT = { monto: 'Del monto mayor al menor', menor: 'Del monto menor al mayor' }
 
 /** Dos pestañas: la lista de siempre y quién te debe por gastos que pagaste tú. Sin gastos por otros, solo la lista. */
 export default function Movimientos({ people = [], card, onSettleAllOwed, onEditOwed, goTo, ...props }) {
@@ -69,13 +71,14 @@ function Lista({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, 
       .filter(t => !acc || t.from === acc || t.to === acc)
       .filter(t => !s || (t.note || 'transferencia').toLowerCase().includes(s))
       .map(t => ({ kind: 'move', t }))
-    return [...base, ...moves].sort(sort === 'monto'
-      ? (a, b) => b.t.amount - a.t.amount || b.t.date.localeCompare(a.t.date)
-      : (a, b) => b.t.date.localeCompare(a.t.date) || Number(b.t.id) - Number(a.t.id))
+    const dir = sort === 'antiguos' || sort === 'menor' ? -1 : 1
+    return [...base, ...moves].sort(BY_AMOUNT[sort]
+      ? (a, b) => dir * (b.t.amount - a.t.amount) || b.t.date.localeCompare(a.t.date)
+      : (a, b) => dir * (b.t.date.localeCompare(a.t.date) || Number(b.t.id) - Number(a.t.id)))
   }, [tx, transfers, q, type, cat, month, acc, getCat, sort]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const groups = useMemo(() => {
-    if (sort === 'monto') return list.length ? [{ date: '', items: list }] : []
+    if (BY_AMOUNT[sort]) return list.length ? [{ date: '', items: list }] : []
     const g = []
     for (const t of list) {
       const last = g[g.length - 1]
@@ -182,8 +185,8 @@ function Lista({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, 
           for (const { kind, t } of g.items) if (kind === 'tx' && !t.who) own += t.type === 'income' ? t.amount : -t.amount
           const hasOwn = g.items.some(x => x.kind === 'tx' && !x.t.who)
           return (
-            <section key={g.date || 'monto'} className="daygroup" aria-label={g.date ? dayLabel(g.date) : 'Del monto mayor al menor'}>
-              <h2 className="rise" style={{ '--i': Math.min(gi, 6) * .4 }}><span>{g.date ? dayLabel(g.date) : 'Del monto mayor al menor'}</span><i aria-hidden="true" />
+            <section key={g.date || 'monto'} className="daygroup" aria-label={g.date ? dayLabel(g.date) : BY_AMOUNT[sort]}>
+              <h2 className="rise" style={{ '--i': Math.min(gi, 6) * .4 }}><span>{g.date ? dayLabel(g.date) : BY_AMOUNT[sort]}</span><i aria-hidden="true" />
                 {g.date && hasOwn && <em className={`num ${own >= 0 ? 'pos' : ''}`}>{own >= 0 ? '+' : '−'}{fmt(own)}</em>}</h2>
               <div className="txlist">
                 {g.items.map(({ kind, t }, i) => kind === 'move'
@@ -208,41 +211,61 @@ function Lista({ tx, transfers = [], cardTx = [], accounts = [], balances = {}, 
   )
 }
 
-/** Cuerpo de «Filtros»: secciones con título, de lo más usado (tipo, periodo) a lo menos usado (orden). */
+/** Cuerpo de «Filtros», como los ajustes de cualquier app: el tipo arriba y luego filas con su valor; cada fila abre,
+ *  dentro de la misma hoja, una lista de una sola elección con ✓ y «‹ Filtros» para volver. */
 function FilterBody({ type, cat, month, sort, setSort, options, set }) {
+  const [page, setPage] = useState(null)   // null · 'period' · 'cat' · 'sort'
   const now = thisMonth(), prev = shiftMonth(now, -1)
   const [other, setOther] = useState(() => !!month && month !== now && month !== prev)
   const period = !month ? 'todo' : other ? 'otro' : month === now ? 'este' : month === prev ? 'pasado' : 'otro'
+  const PERIODS = [['todo', 'Todo el tiempo'], ['este', 'Este mes'], ['pasado', 'Mes pasado'], ['otro', 'Elegir un mes']]
   const pickPeriod = v => {
     setOther(v === 'otro')
     set({ month: v === 'todo' ? '' : v === 'este' ? now : v === 'pasado' ? prev : month || shiftMonth(now, -2) })
+    if (v !== 'otro') setPage(null)
   }
-  const PERIODS = [['todo', 'Todo'], ['este', 'Este mes'], ['pasado', 'Mes pasado'], ['otro', 'Otro mes']]
+  const catObj = options.find(c => c.id === cat)
+  const periodLabel = period === 'otro' ? monthTitle(month) : PERIODS.find(p => p[0] === period)[1]
+
+  if (page) {
+    const [title, items, value, pick] = page === 'period' ? ['Periodo', PERIODS.map(([v, l]) => ({ v, l })), period, pickPeriod]
+      : page === 'sort' ? ['Ordenar por', SORTS.map(([v, l]) => ({ v, l })), sort, v => { setSort(v); setPage(null) }]
+      : ['Categoría', [{ v: '', l: 'Todas' }, ...options.map(c => ({ v: c.id, l: c.name, color: c.color }))], cat, v => { set({ cat: v }); setPage(null) }]
+    return (
+      <div className="filters">
+        <div className="fsub-top">
+          <button type="button" className="icon-btn" onClick={() => setPage(null)} aria-label="Volver a los filtros"><ChevronLeft aria-hidden="true" /></button>
+          <h3 id="fsub-h">{title}</h3>
+        </div>
+        <ul className="set-rows" role="radiogroup" aria-labelledby="fsub-h">
+          {items.map(o => (
+            <li key={o.v}><button type="button" className="set-row" role="radio" aria-checked={value === o.v} onClick={() => pick(o.v)}>
+              {o.color && <i className="dot" style={{ background: o.color }} aria-hidden="true" />}
+              <span className="set-row-txt"><b>{o.l}</b></span>
+              {value === o.v && <Check className="set-check" aria-hidden="true" />}
+            </button></li>
+          ))}
+        </ul>
+        {page === 'period' && period === 'otro' && <MonthSwitch month={month} setMonth={m => set({ month: m })} />}
+      </div>
+    )
+  }
+  const Row = ({ id, label, value, dot }) => (
+    <li><button type="button" className="set-row" onClick={() => setPage(id)} aria-haspopup="true">
+      <span className="set-row-txt"><b>{label}</b></span>
+      <span className="fval">{dot && <i className="dot" style={{ background: dot }} aria-hidden="true" />}{value}</span>
+      <ChevronRight className="set-chev" aria-hidden="true" />
+    </button></li>
+  )
   return (
     <div className="filters">
-      <section className="fsec" aria-labelledby="f-type"><h3 id="f-type">Tipo</h3>
-        <Seg full label="Tipo" value={type} onChange={v => set({ type: v, cat: '' })}
-          options={[{ value: '', label: 'Todo' }, { value: 'income', label: 'Ingresos', cls: 'inc', Icon: ArrowUpRight }, { value: 'expense', label: 'Gastos', cls: 'exp', Icon: ArrowDownRight }]} />
-      </section>
-      <section className="fsec" aria-labelledby="f-when"><h3 id="f-when">Periodo</h3>
-        <div className="catpick periods" role="group" aria-labelledby="f-when">
-          {PERIODS.map(([v, l]) => <button key={v} type="button" className="chip" aria-pressed={period === v} onClick={() => pickPeriod(v)}>{l}</button>)}
-        </div>
-        {period === 'otro' && <MonthSwitch month={month} setMonth={m => set({ month: m })} />}
-      </section>
-      <section className="fsec" aria-labelledby="f-cat"><h3 id="f-cat">Categoría</h3>
-        <div className="catpick" role="group" aria-labelledby="f-cat">
-          <button type="button" className="chip" aria-pressed={!cat} onClick={() => set({ cat: '' })}>Todas</button>
-          {options.map(c => (
-            <button key={c.id} type="button" className="chip" aria-pressed={cat === c.id} onClick={() => set({ cat: cat === c.id ? '' : c.id })}>
-              <i className="dot" style={{ background: c.color }} aria-hidden="true" />{c.name}
-            </button>
-          ))}
-        </div>
-      </section>
-      <section className="fsec" aria-labelledby="f-sort"><h3 id="f-sort">Ordenar por</h3>
-        <Seg full label="Ordenar por" value={sort} onChange={setSort} options={[{ value: 'fecha', label: 'Más recientes' }, { value: 'monto', label: 'Monto mayor' }]} />
-      </section>
+      <Seg full label="Tipo" value={type} onChange={v => set({ type: v, cat: '' })}
+        options={[{ value: '', label: 'Todo' }, { value: 'income', label: 'Ingresos', cls: 'inc', Icon: ArrowUpRight }, { value: 'expense', label: 'Gastos', cls: 'exp', Icon: ArrowDownRight }]} />
+      <ul className="set-rows">
+        <Row id="period" label="Periodo" value={periodLabel} />
+        <Row id="cat" label="Categoría" value={catObj?.name || 'Todas'} dot={catObj?.color} />
+        <Row id="sort" label="Ordenar por" value={SORTS.find(x => x[0] === sort)?.[1] || 'Más recientes'} />
+      </ul>
     </div>
   )
 }
